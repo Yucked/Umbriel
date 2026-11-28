@@ -166,12 +166,14 @@ impl DatabaseConnection {
     /// [`MigrationError::DbError`] when connecting, signing in or selecting the namespace and
     /// database fails.
     pub async fn setup(&mut self) -> MigrationResult<()> {
-        let username = self.user.clone().ok_or(MigrationError::MissingArgument {
-            argument: "--user",
-        })?;
-        let password = self.pass.clone().ok_or(MigrationError::MissingArgument {
-            argument: "--pass",
-        })?;
+        let username = self
+            .user
+            .clone()
+            .ok_or(MigrationError::MissingArgument { argument: "--user" })?;
+        let password = self
+            .pass
+            .clone()
+            .ok_or(MigrationError::MissingArgument { argument: "--pass" })?;
         let root = Root {
             username: username.clone(),
             password: password.clone(),

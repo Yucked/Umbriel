@@ -472,7 +472,12 @@ fn plan_migration(
     // Removing a table or field deletes its data, which no rollback restores: the migration
     // lists them first, and nothing is written unless the user confirms.
     let removals = diff.data_removals();
-    confirmed(prompter, false, "This migration deletes the data of", &removals)?;
+    confirmed(
+        prompter,
+        false,
+        "This migration deletes the data of",
+        &removals,
+    )?;
     let mut up = removals
         .iter()
         .map(|removal| QueryType::Comment(format!("Deletes data: {removal}")))

@@ -7,8 +7,8 @@ use surrealdb::types::{RecordIdKeyRange, SurrealValue, Table};
 
 use crate::{
     __private::ModelField,
-    All, Conditional, Error, Executor, Field, FieldTuple, Filter, Model, RecordId, RecordKey,
-    Deletable, RecordRange, Result, Writable, count,
+    All, Conditional, Deletable, Error, Executor, Field, FieldTuple, Filter, Model, RecordId,
+    RecordKey, RecordRange, Result, Writable, count,
     statements::{
         DeleteStatement, SelectCount, SelectStatement, delete::delete, select,
         select::select_value_of, select_value,

@@ -3,9 +3,7 @@ use std::{fmt::Display, ops::Deref};
 use darling::FromMeta;
 use quote::ToTokens;
 use surrealdb_types::GeometryKind;
-use syn::{
-    self, Expr, GenericArgument, Ident, PathArguments, Token, Type, spanned::Spanned,
-};
+use syn::{self, Expr, GenericArgument, Ident, PathArguments, Token, Type, spanned::Spanned};
 
 use crate::models::*;
 
@@ -308,7 +306,9 @@ impl CustomType {
             "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize",
         ];
         match self.inner() {
-            syn::Type::Path(p) => std_type_name(&p.path).is_some_and(|name| INTEGERS.contains(&name.as_str())),
+            syn::Type::Path(p) => {
+                std_type_name(&p.path).is_some_and(|name| INTEGERS.contains(&name.as_str()))
+            }
             _ => false,
         }
     }
