@@ -33,10 +33,12 @@ impl Prune {
     pub async fn run(&self, cli: &mut Migrator, prompter: impl Prompter) -> MigrationResult<()> {
         cli.setup_db().await?;
         let file_manager = cli.file_manager();
-        replacement::check_no_pending_reset(&file_manager.get_migration_dir()?)?;
         let db = cli.db()?;
         let reading = HistoryReading::read(db).await?;
         reading.check_unlocked()?;
+        // After the read: a reset staging later takes the lock and moves the revision, so this
+        // reading can no longer take the lock to delete files.
+        replacement::check_no_pending_reset(&file_manager.get_migration_dir()?)?;
         let selection = MigrationRunner::pending_filenames(&reading, &file_manager)?.into_vec();
         if selection.is_empty() {
             log::info!("No unapplied migration files to prune");
