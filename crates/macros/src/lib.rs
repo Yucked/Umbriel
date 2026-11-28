@@ -38,7 +38,17 @@ pub fn model(args: TokenStream, item: TokenStream) -> TokenStream {
 #[doc(hidden)]
 #[proc_macro_derive(ModelCodegen, attributes(orm, surreal))]
 pub fn model_codegen(input: TokenStream) -> TokenStream {
-    derive_with::<ModelReceiver>(input)
+    let input = parse_macro_input!(input as DeriveInput);
+    match ModelReceiver::from_derive_input(&input).and_then(|receiver| receiver.expand()) {
+        Ok(expanded) => expanded.into(),
+        // The stub keeps code naming the model from failing too, so the error is reported alone
+        // (UMB-042).
+        Err(error) => {
+            let errors = error.write_errors();
+            let stub = models::failed_model_stub(&input);
+            quote!(#errors #stub).into()
+        }
+    }
 }
 
 /// Declares a union of models for mixed-model writes; documented on its re-export,
