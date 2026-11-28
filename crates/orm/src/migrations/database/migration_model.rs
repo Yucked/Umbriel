@@ -128,14 +128,6 @@ impl HistoryReading {
     pub(crate) fn newest(&self) -> Option<&MigrationFilename> {
         self.applied.keys().next_back()
     }
-
-    /// The recorded names of the applied migrations, in file order.
-    #[cfg(any(feature = "cli", feature = "test-support"))]
-    pub(crate) fn names(&self) -> impl Iterator<Item = &str> {
-        self.applied
-            .values()
-            .map(|migration| migration.name.as_str())
-    }
 }
 
 /// An applied migration, as recorded in the history table. Migrations order by timestamp.
