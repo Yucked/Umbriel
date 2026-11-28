@@ -194,6 +194,63 @@ async fn a_reset_without_run_keeps_its_backup_until_the_replacement() {
 }
 
 #[tokio::test]
+async fn a_reset_keeps_a_staging_directory_it_did_not_create() {
+    let project = applied_init(Mode::Strict).await;
+    let staging = project.dir.with_extension("reset-staging");
+    let recovery_file = staging.join("recovery.surql");
+    std::fs::create_dir(&staging).expect("interrupted reset left a staging directory");
+    std::fs::write(&recovery_file, "RETURN 1;").expect("recovery file written");
+
+    project
+        .try_run(reset(&project, false), ResourcesV3, MockPrompter::default())
+        .await
+        .expect_err("a second reset cannot take ownership of the staging directory");
+
+    assert_eq!(
+        std::fs::read_to_string(recovery_file).expect("recovery file is preserved"),
+        "RETURN 1;"
+    );
+    project
+        .assert_state(&["migration_init"], &["migration_init"])
+        .await;
+}
+
+#[tokio::test]
+async fn history_replacement_refuses_a_different_database_with_the_same_history() {
+    let project = applied_init(Mode::Strict).await;
+    let mut other = Project::new(MigrationFlag::TwoWay, Mode::Strict).await;
+    other.dir = project.dir.clone();
+    other.run(Up::default(), Resources, allow_empty()).await;
+    assert_eq!(applied(&project.db).await, applied(&other.db).await);
+
+    project
+        .run(reset(&project, false), ResourcesV3, MockPrompter::default())
+        .await;
+    let backup = Reset::backup_dir(&project.dir);
+    other
+        .try_run(
+            Up::default().replace_history(),
+            ResourcesV3,
+            MockPrompter::default(),
+        )
+        .await
+        .expect_err("the reset was staged for the first database");
+    assert!(backup.is_dir(), "the reset backup is preserved");
+    assert_eq!(other.history().await, [Basename::from("migration_init")]);
+
+    project
+        .run(
+            Up::default().replace_history(),
+            ResourcesV3,
+            MockPrompter::default(),
+        )
+        .await;
+    project
+        .assert_state(&["migration_reset"], &["migration_reset"])
+        .await;
+}
+
+#[tokio::test]
 async fn a_declined_reset_changes_nothing() {
     let project = applied_init(Mode::Strict).await;
     let files = migration_files(&project.dir);
