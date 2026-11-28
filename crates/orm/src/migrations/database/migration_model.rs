@@ -44,8 +44,10 @@ struct Revision {
     id: RecordId,
     /// How many runner transactions have changed the history.
     revision: i64,
-    /// Who holds the lock, while a prune deletes files.
+    /// Who holds the lock, while a prune or rollback deletes files or a reset stages its own.
     lock: Option<String>,
+    /// The token of the last reset staged against this database, which its record must hold.
+    reset: Option<String>,
 }
 
 /// One reading of the history: the applied migrations, and the revision and lock they were read
@@ -61,6 +63,15 @@ pub struct HistoryReading {
     pub(crate) revision: i64,
     /// Who held the lock.
     pub(crate) lock: Option<String>,
+    /// The token of the last reset staged against this database.
+    #[cfg_attr(
+        not(any(feature = "cli", feature = "test-support")),
+        expect(
+            dead_code,
+            reason = "only a reset, a command-line operation, reads its token"
+        )
+    )]
+    pub(crate) reset: Option<String>,
 }
 
 impl HistoryReading {
@@ -97,15 +108,19 @@ impl HistoryReading {
                 Ok((name.to_up(), migration))
             })
             .collect::<MigrationResult<_>>()?;
+        let (revision, lock, reset) = revision.map_or((0, None, None), |revision| {
+            (revision.revision, revision.lock, revision.reset)
+        });
         Ok(Self {
             exists,
             applied,
-            revision: revision.as_ref().map_or(0, |revision| revision.revision),
-            lock: revision.and_then(|revision| revision.lock),
+            revision,
+            lock,
+            reset,
         })
     }
 
-    /// Fails while a prune holds the lock, before a runner plans any change.
+    /// Fails while a prune, rollback or reset holds the lock, before a runner plans any change.
     ///
     /// # Errors
     ///
@@ -325,6 +340,18 @@ impl Migration {
         let table = Self::revision_table().to_debug_sql();
         Raw::new(format!(
             "UPDATE {table}:current SET lock = NONE WHERE lock = {};",
+            string_sql(holder)
+        ))
+    }
+
+    /// The statement recording `holder`, while it holds the lock, as the last reset staged
+    /// against this database: its unique name is the token the reset's record holds, so the
+    /// reset matches this database alone, not another with the same names and history.
+    #[cfg(any(feature = "cli", feature = "test-support"))]
+    pub(crate) fn mark_reset_raw(holder: &str) -> Raw {
+        let table = Self::revision_table().to_debug_sql();
+        Raw::new(format!(
+            "UPDATE {table}:current SET reset = lock WHERE lock = {};",
             string_sql(holder)
         ))
     }
