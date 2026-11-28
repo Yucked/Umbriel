@@ -116,10 +116,9 @@ impl Reset {
         .await?;
         cli.setup_db().await?;
         let db = cli.db()?;
-        let target = replacement::DatabaseId::of(db).await?;
         let reading = HistoryReading::read(db).await?;
         reading.check_unlocked()?;
-        replacement::stage_reset(&dir, &file_manager, target, &reading, &migration)?;
+        replacement::stage_reset(db, &dir, &file_manager, &reading, &migration).await?;
         log::info!("Migration files replaced.");
 
         if self.run {
