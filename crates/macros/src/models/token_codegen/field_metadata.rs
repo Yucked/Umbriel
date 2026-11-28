@@ -20,9 +20,25 @@ impl Codegen<'_> {
             None => quote!(::std::option::Option::None),
         };
 
+        let VariablesModelMacro { _____placement, .. } = VariablesModelMacro::new();
+        // An embedded object's own fields are defined under this field's path, optional when
+        // the field may be `NONE` (UMB-014).
+        if let RelationType::NestObject(nest_object) =
+            field_receiver.to_relation_type(table_derive_attrs)
+        {
+            let optional = field_receiver.ty().raw_type_is_optional();
+            self.nested_field_metadata.push(quote!(
+                <#nest_object as #crate_name::Object>::nested_field_meta(
+                    #_____placement,
+                    #field_name_serialized,
+                    #optional,
+                )
+            ));
+        }
+
         if !field_definition.is_empty() {
             self.field_metadata.push(quote!(#crate_name::FieldMetadata {
-                name: #crate_name::Field::new(#field_name_serialized),
+                name: #_____placement.field(#field_name_serialized),
                 old_name: #old_field_name,
                 definition: ::std::vec![ #( #field_definition ),*]
             }));
