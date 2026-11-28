@@ -18,4 +18,5 @@ mod patch;
 mod projection;
 mod record_id;
 mod table_of;
+mod traversal;
 mod value_like;
