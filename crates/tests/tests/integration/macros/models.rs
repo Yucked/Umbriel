@@ -37,7 +37,11 @@ mod definitions {
     pub type AnyRelation = AnyRelationEdge<Alien, Planet<u64>>;
 
     #[model(edge, table = "enforced_relation")]
-    #[orm(relation(from = "alien", to = "planet | weapon"), enforced, relax_table)]
+    #[orm(
+        relation(from = "alien", to = "planet | weapon"),
+        enforced,
+        relax_table
+    )]
     #[derive(Debug, Clone)]
     pub struct EnforcedRelationEdge<In: Node, Out: Node> {
         pub id: RecordId<Self>,
@@ -368,11 +372,11 @@ DEFINE FIELD data ON TABLE planet TYPE int;"
     /// Regression (UMB-012): `schemafull = false` and `drop = false` emitted the flags.
     #[test]
     fn false_table_flags_are_left_out() {
+        assert_eq!(FlagsOff::define_table().as_str(), "DEFINE TABLE flags_off;");
         assert_eq!(
-            FlagsOff::define_table().as_str(),
-            "DEFINE TABLE flags_off;"
+            FlagsOn::define_table().as_str(),
+            "DEFINE TABLE flags_on DROP SCHEMAFULL;"
         );
-        assert_eq!(FlagsOn::define_table().as_str(), "DEFINE TABLE flags_on DROP SCHEMAFULL;");
     }
 
     #[test]
@@ -440,6 +444,28 @@ DEFINE FIELD data ON TABLE planet TYPE int;"
             let (db, _guard) = db().await;
             apply_definitions::<AnyRelation>(&db).await;
             assert!(!succeeds(&db, "CREATE any_relation:one;").await);
+        }
+
+        #[tokio::test]
+        async fn redefining_a_populated_relation_table_preserves_existing_records() {
+            let (db, _guard) = db().await;
+            assert!(
+                succeeds(
+                    &db,
+                    "DEFINE TABLE any_relation; CREATE any_relation:old SET marker = 'kept';"
+                )
+                .await
+            );
+            let definition = AnyRelation::define_table().as_str().replacen(
+                "DEFINE TABLE",
+                "DEFINE TABLE OVERWRITE",
+                1,
+            );
+            assert!(succeeds(&db, &definition).await, "table is redefined");
+
+            let marker: String = read(&db, "RETURN any_relation:old.marker;").await;
+            assert_eq!(marker, "kept");
+            assert!(!succeeds(&db, "CREATE any_relation:new;").await);
         }
 
         /// Its schema installs, a `RELATE` without data succeeds and is idempotent, and the
@@ -1066,6 +1092,80 @@ mod unverified {
         .expect("created");
         assert_eq!(stored.rocket.name, rocket.name);
         assert_eq!(stored.rocket.strength, rocket.strength);
-        assert_eq!(stored.rocket.bunch_of_other_fields, rocket.bunch_of_other_fields);
+        assert_eq!(
+            stored.rocket.bunch_of_other_fields,
+            rocket.bunch_of_other_fields
+        );
+    }
+
+    #[tokio::test]
+    async fn a_schemafull_model_checks_nested_field_types() {
+        let (db, _guard) = db().await;
+        apply_definitions::<Armoury>(&db).await;
+        let result = umbriel::Raw::new(
+            "CREATE armoury:invalid CONTENT { rocket: { name: 'Ares', strength: 'invalid', \
+             nice: true, bunchOfOtherFields: 3, created: d'2026-11-27T00:00:00Z' } };",
+        )
+        .run(&db)
+        .await;
+        assert!(result.is_err(), "rocket.strength must be an integer");
+    }
+
+    /// The embedded object's fields are defined under the embedding field's path.
+    #[test]
+    fn a_schemafull_model_defines_its_nested_fields() {
+        let fields = joined(&Armoury::define_fields());
+        for definition in [
+            "DEFINE FIELD rocket ON TABLE armoury TYPE object;",
+            "DEFINE FIELD rocket.name ON TABLE armoury TYPE string;",
+            "DEFINE FIELD rocket.strength ON TABLE armoury TYPE int;",
+        ] {
+            assert!(fields.contains(definition), "{definition} in:\n{fields}");
+        }
+    }
+
+    /// Under an optional embedded object, every nested field is optional: SurrealDB checks a
+    /// nested field's type even when its parent is absent.
+    #[model(node, table = "hangar")]
+    #[orm(schemafull)]
+    #[surreal(rename_all = "camelCase")]
+    #[derive(Debug, Clone)]
+    pub struct Hangar {
+        pub id: RecordId<Self>,
+        #[orm(nest_object = "Rocket")]
+        pub rocket: Option<Rocket>,
+    }
+
+    #[tokio::test]
+    async fn an_optional_nested_object_may_be_absent_or_present() {
+        let (db, _guard) = db().await;
+        apply_definitions::<Hangar>(&db).await;
+        let fields = joined(&Hangar::define_fields());
+        assert!(
+            fields.contains("DEFINE FIELD rocket.strength ON TABLE hangar TYPE none | int;"),
+            "{fields}"
+        );
+        let empty = Hangar {
+            id: Hangar::id("empty"),
+            rocket: None,
+        }
+        .create(&db)
+        .await
+        .expect("created without a rocket");
+        assert!(empty.rocket.is_none());
+        let full = Hangar {
+            id: Hangar::id("full"),
+            rocket: Some(Rocket {
+                name: "Ares".to_owned(),
+                strength: 9,
+                nice: true,
+                bunch_of_other_fields: 3,
+                created: chrono::Utc::now(),
+            }),
+        }
+        .create(&db)
+        .await
+        .expect("created with a rocket");
+        assert_eq!(full.rocket.map(|rocket| rocket.strength), Some(9));
     }
 }
