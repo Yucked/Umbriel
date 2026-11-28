@@ -250,6 +250,45 @@ async fn history_replacement_refuses_a_different_database_with_the_same_history(
         .await;
 }
 
+/// A prune that read the history before a reset staged cannot delete files after it: staging
+/// took the history's lock, which moved the revision past the prune's reading.
+#[tokio::test]
+async fn a_prune_that_read_the_history_before_a_reset_deletes_nothing() {
+    use umbriel::test_support::{prune_confirmed, read_history};
+
+    let project = applied_init(Mode::Strict).await;
+    let reading = read_history(&project.db)
+        .await
+        .expect("the history is read");
+    project
+        .run(reset(&project, false), ResourcesV3, MockPrompter::default())
+        .await;
+    let files = migration_files(&project.dir);
+    let selection = files
+        .iter()
+        .map(|name| MigrationFilename::try_from(name.clone()).expect("a migration file name"))
+        .collect::<Vec<_>>();
+
+    let error = prune_confirmed(&project.db, &config(&project.dir), &reading, &selection)
+        .await
+        .expect_err("the reading predates the reset");
+    assert!(
+        matches!(&error, MigrationError::HistoryChanged),
+        "{error:?}"
+    );
+    assert_eq!(migration_files(&project.dir), files, "nothing is deleted");
+    project
+        .run(
+            Up::default().replace_history(),
+            ResourcesV3,
+            MockPrompter::default(),
+        )
+        .await;
+    project
+        .assert_state(&["migration_reset"], &["migration_reset"])
+        .await;
+}
+
 #[tokio::test]
 async fn a_declined_reset_changes_nothing() {
     let project = applied_init(Mode::Strict).await;
