@@ -48,7 +48,11 @@ impl Codegen<'_> {
         }
 
         let crate_name = get_crate_name();
-        let VariablesModelMacro { _____table, .. } = VariablesModelMacro::new();
+        let VariablesModelMacro {
+            _____table,
+            _____placement,
+            ..
+        } = VariablesModelMacro::new();
         let casing = model_attributes.casing()?;
         let db_field_name = field_receiver.db_field_name(&casing)?;
         // Definitions write their values inline; `inline` keeps the builder's errors.
@@ -75,7 +79,8 @@ impl Codegen<'_> {
                         "the field's database type is unknown; specify `#[orm(ty = \"…\")]`",
                     )
                 })?;
-            Some(quote!(.type_(#field_type_in_db_token)))
+            // Under an embedding field that may be `NONE`, the placement makes the type optional.
+            Some(quote!(.type_(#_____placement.kind(#field_type_in_db_token))))
         };
 
         let mut define_field_methods = vec![];
@@ -112,14 +117,7 @@ impl Codegen<'_> {
             define_field_methods.push(quote!(.readonly()));
         }
 
-        // A SCHEMAFULL table drops an embedded object's fields unless each has a definition, so
-        // an embedded object there is `FLEXIBLE` and keeps them (UMB-014).
-        let embedded_on_schemafull = model_attributes.receiver().schemafull == Some(true)
-            && matches!(
-                field_receiver.to_relation_type(model_attributes),
-                RelationType::NestObject(_)
-            );
-        if field_receiver.flexible || embedded_on_schemafull {
+        if field_receiver.flexible {
             define_field_methods.push(quote!(.flexible()));
         }
 
@@ -135,7 +133,7 @@ impl Codegen<'_> {
         // kept, as SurrealDB applies both to the record key.
         if !untyped_id || !define_field_methods.is_empty() {
             all_field_defintions.push(raw(quote!(
-                #crate_name::statements::define_field(#crate_name::Field::new(#db_field_name))
+                #crate_name::statements::define_field(#_____placement.field(#db_field_name))
                 .on_table(#_____table.clone())
                 #type_clause
                 #( # define_field_methods) *
@@ -145,7 +143,7 @@ impl Codegen<'_> {
         if !define_array_field_item_methods.is_empty() {
             // `field.*` defines every element of an array field.
             all_field_defintions.push(raw(quote!(
-                #crate_name::statements::define_field(#crate_name::Field::new(#db_field_name).all())
+                #crate_name::statements::define_field(#_____placement.field(#db_field_name).all())
                     .on_table(#_____table.clone())
                     #( # define_array_field_item_methods) *
             )));
