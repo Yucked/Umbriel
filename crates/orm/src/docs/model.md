@@ -261,7 +261,7 @@ Database-only settings stay in `#[orm(…)]`:
 | --- | --- |
 | `ty = "…"` | The stored type, written as in SurrealQL (`option<array<record<user>>>`); inferred from the Rust type when omitted. On `id` it is the record key's type (`int`, `string`, `uuid`, …); without it, `id` is not defined and takes any key. |
 | `link_one`, `link_self`, `link_many` | The node a record link points to. |
-| `nest_object`, `nest_array` | The embedded object type of the field or of its elements. `nest_object` also applies to an `Option<Object>` field. On a `schemafull` table a `nest_object` field is `FLEXIBLE`, so the object's own fields are kept; they have no definitions of their own. |
+| `nest_object`, `nest_array` | The embedded object type of the field or of its elements. `nest_object` also applies to an `Option<Object>` field. On a `schemafull` table, which refuses fields without definitions, the object's own fields are defined under the field's path (`DEFINE FIELD rocket.strength …`), with their types, assertions and defaults, recursively; under an `Option<Object>` field each is optional. Elements of a `nest_array` get no such definitions. |
 | `merge = "…"` | A hand-written [`MergeFields`] type, so a field whose value is not a `#[model(object)]` merges field by field in `<Model>Merge`. |
 | `relate(model = …, connection = "->edge->node")` | A read-only relation reached through an edge; never stored. |
 | `value = …` | The field's default: `DEFAULT …` in the generated `DEFINE FIELD`, applied when a record is created without the field. Values written explicitly, falsy ones (`0`, `false`, `''`) included, are kept, and updates never re-apply it. |
