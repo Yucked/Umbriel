@@ -11,6 +11,9 @@ pub struct VariablesModelMacro {
     /// The table field definitions are written for: the model's own, or the table of a model
     /// that flattens this object.
     pub _____table: syn::Ident,
+    /// Where field definitions go (`FieldPlacement`): the table, and the path of an embedding
+    /// field when they define an embedded object's fields.
+    pub _____placement: syn::Ident,
 }
 
 impl Default for VariablesModelMacro {
@@ -26,6 +29,7 @@ impl VariablesModelMacro {
             __________connect: format_ident!("__________connect"),
             _____struct_marker_ident: format_ident!("_____struct_marker_ident"),
             _____table: format_ident!("_____table"),
+            _____placement: format_ident!("_____placement"),
         }
     }
 }

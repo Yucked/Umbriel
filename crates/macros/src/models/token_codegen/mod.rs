@@ -142,6 +142,9 @@ pub struct Codegen<'a> {
     pub field_metadata: Vec<TokenStream>,
     /// The types of flattened objects, whose fields are stored as this model's own.
     pub flattened_objects: Vec<TokenStream>,
+    /// The definitions of each embedded object's fields under the field embedding it, which a
+    /// SCHEMAFULL table needs (`Object::nested_field_meta` calls on `_____placement`).
+    pub nested_field_metadata: Vec<TokenStream>,
     /// The Rust names of flattened fields: `object!` requires them, and rejects them since their
     /// schemas are objects rather than assignable fields.
     pub flattened_field_keys: Vec<TokenStream>,
