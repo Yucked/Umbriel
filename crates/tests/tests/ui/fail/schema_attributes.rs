@@ -1,4 +1,6 @@
-use umbriel::{All, Field, RecordId, Table, model, statements::{DefineFieldStatement, select}};
+// The rejected attributes' expressions are never emitted, so they use full paths rather than
+// imports the compiler would report as unused.
+use umbriel::{RecordId, model, statements::DefineFieldStatement};
 
 fn define_amount() -> DefineFieldStatement {
     unimplemented!()
@@ -6,7 +8,7 @@ fn define_amount() -> DefineFieldStatement {
 
 // `as_` makes a table a read-only view, so a node cannot take it.
 #[model(node, table = "sale")]
-#[orm(as_ = select(All).from(Table::new("order")))]
+#[orm(as_ = umbriel::statements::select(umbriel::All).from(umbriel::Table::new("order")))]
 pub struct Sale {
     pub id: RecordId<Self>,
 }
@@ -35,14 +37,14 @@ pub struct DefineWithDefaultAlways {
 #[model(node, table = "define_with_value_expr")]
 pub struct DefineWithValueExpr {
     pub id: RecordId<Self>,
-    #[orm(ty = "int", define = define_amount(), value_expr = Field::new("amount"))]
+    #[orm(ty = "int", define = define_amount(), value_expr = umbriel::Field::new("amount"))]
     pub amount: i64,
 }
 
 #[model(node, table = "define_with_computed")]
 pub struct DefineWithComputed {
     pub id: RecordId<Self>,
-    #[orm(ty = "int", define = define_amount(), computed = Field::new("amount"))]
+    #[orm(ty = "int", define = define_amount(), computed = umbriel::Field::new("amount"))]
     pub amount: i64,
 }
 
@@ -71,7 +73,7 @@ pub struct DefineWithComment {
 #[model(node, table = "computed_with_readonly")]
 pub struct ComputedWithReadonly {
     pub id: RecordId<Self>,
-    #[orm(computed = Field::new("amount"), readonly)]
+    #[orm(computed = umbriel::Field::new("amount"), readonly)]
     pub doubled: i64,
 }
 
