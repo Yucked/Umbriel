@@ -170,6 +170,8 @@ impl Codegen<'_> {
                 )
             });
 
+        let link_operators = Self::link_operators(field_receiver, table_attributes, &wrapper)?;
+
         let field_setter_impls = quote!(
             // Keeps the schema field's own case, e.g. `__4User7foo_barField`.
             #[doc(hidden)]
@@ -253,8 +255,86 @@ impl Codegen<'_> {
             impl #impl_generics #crate_name::__private::ModelField<#model_type, #field_type> for #wrapper #where_clause {}
 
             #assignments
+
+            #link_operators
         );
         Ok(FieldSetterImplTokens(field_setter_impls))
+    }
+
+    /// The membership operators of a link field, taking ids of the linked model (T22): `IN` and
+    /// `NOT IN` on a `LinkOne` or `LinkSelf`, whose value is one id, against a collection of
+    /// ids; `CONTAINS` and its forms on a `LinkMany`, whose value is a list, against one id or
+    /// a collection. They are inherent, so they take precedence over `Operatable`'s, which stay
+    /// reachable through the `Field` the wrapper dereferences to, for any other operand.
+    fn link_operators(
+        field_receiver: &MyFieldReceiver,
+        model_attributes: &ModelAttributes,
+        wrapper: &TokenStream,
+    ) -> ExtractorResult<TokenStream> {
+        let crate_name = get_crate_name();
+        let (impl_generics, _, where_clause) = model_attributes
+            .generics()
+            .to_basic_generics_ref()
+            .split_for_impl();
+        let (linked, many) = match field_receiver.to_relation_type(model_attributes) {
+            RelationType::LinkOne(link_one) => (quote!(#link_one), false),
+            RelationType::LinkSelf(link_self) => {
+                let link_one = link_self.to_linkone_attr_type(model_attributes)?;
+                (quote!(#link_one), false)
+            }
+            RelationType::LinkMany(link_many) => (quote!(#link_many), true),
+            _ => return Ok(TokenStream::new()),
+        };
+        let id = quote!(#crate_name::RecordId<#linked>);
+        let ids = quote!(impl ::std::iter::IntoIterator<Item = #id>);
+        let collect = quote!(::std::iter::Iterator::collect::<::std::vec::Vec<_>>(
+            ::std::iter::IntoIterator::into_iter(ids)
+        ));
+        let operators = if many {
+            quote!(
+                /// `CONTAINS`: whether the links hold `id`.
+                pub fn contains(&self, id: #id) -> #crate_name::Operation {
+                    #crate_name::Operatable::contains(&self.0, #crate_name::ValueLike::value(id))
+                }
+
+                /// `CONTAINSNOT`: whether the links don't hold `id`.
+                pub fn contains_not(&self, id: #id) -> #crate_name::Operation {
+                    #crate_name::Operatable::contains_not(&self.0, #crate_name::ValueLike::value(id))
+                }
+
+                /// `CONTAINSANY`: whether the links hold any of `ids`.
+                pub fn contains_any(&self, ids: #ids) -> #crate_name::Operation {
+                    #crate_name::Operatable::contains_any(&self.0, #collect)
+                }
+
+                /// `CONTAINSALL`: whether the links hold all of `ids`.
+                pub fn contains_all(&self, ids: #ids) -> #crate_name::Operation {
+                    #crate_name::Operatable::contains_all(&self.0, #collect)
+                }
+
+                /// `CONTAINSNONE`: whether the links hold none of `ids`.
+                pub fn contains_none(&self, ids: #ids) -> #crate_name::Operation {
+                    #crate_name::Operatable::contains_none(&self.0, #collect)
+                }
+            )
+        } else {
+            quote!(
+                /// `IN`: whether the link is one of `ids`.
+                pub fn inside(&self, ids: #ids) -> #crate_name::Operation {
+                    #crate_name::Operatable::inside(&self.0, #crate_name::ValueLike::value(#collect))
+                }
+
+                /// `NOT IN`: whether the link is none of `ids`.
+                pub fn not_inside(&self, ids: #ids) -> #crate_name::Operation {
+                    #crate_name::Operatable::not_inside(&self.0, #crate_name::ValueLike::value(#collect))
+                }
+            )
+        };
+        Ok(quote!(
+            impl #impl_generics #wrapper #where_clause {
+                #operators
+            }
+        ))
     }
 
     // For Setters trait implementations for setting, and appending to array/set fields.
