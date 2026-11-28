@@ -70,6 +70,41 @@ async fn prune_without_a_history_table_deletes_nothing() {
 }
 
 #[tokio::test]
+async fn prune_refuses_to_delete_a_staged_reset() {
+    let project = Project::new(MigrationFlag::TwoWay, Mode::Strict).await;
+    project
+        .run(
+            Init::new("initial".into(), true, true),
+            Resources,
+            allow_empty(),
+        )
+        .await;
+    project
+        .run(
+            Reset::new("replacement".into(), true, false),
+            ResourcesV3,
+            allow_empty(),
+        )
+        .await;
+    let files = migration_files(&project.dir);
+    let backup = Reset::backup_dir(&project.dir);
+    let backup_files = migration_files(&backup);
+
+    project
+        .try_run(Prune::default().yes(), ResourcesV3, allow_empty())
+        .await
+        .expect_err("prune refuses a directory with a pending reset");
+    assert_eq!(migration_files(&project.dir), files);
+    assert_eq!(migration_files(&backup), backup_files);
+    project
+        .run(Up::default().replace_history(), ResourcesV3, allow_empty())
+        .await;
+    project
+        .assert_state(&["replacement"], &["replacement"])
+        .await;
+}
+
+#[tokio::test]
 async fn a_declined_prune_deletes_nothing() {
     let project = five_applied(MigrationFlag::TwoWay).await;
     let error = project
