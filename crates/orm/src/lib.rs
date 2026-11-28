@@ -62,6 +62,7 @@ pub use query::patch::{ModelPatch, Nullable, Patch};
 pub use query::projection::{FieldTuple, Projections};
 pub use query::record_id::{RecordId, RecordKey, RecordRange};
 pub use query::table_of::{TableOf, TableSpec};
+pub use query::traversal::{GraphTarget, Traversal, traverse};
 pub use query::value_like::ValueLike;
 pub use render::{Fragment, GENERATED_PARAM_PREFIX, Query, Render, Renderer};
 pub use statements::select::CanOrder;
@@ -71,8 +72,8 @@ pub use traits::access::RecordAccessDefinition;
 pub use traits::db_resources::DbResources;
 pub use traits::general::{AllGetter, Conditional, Queryable};
 pub use traits::model::{
-    Deletable, Edge, FieldMetadata, Links, Model, Node, Object, SchemaGetter, StoredEdge,
-    SurrealCrud, SurrealCrudNode, SurrealRead, Writable,
+    Deletable, Edge, FieldMetadata, FieldPlacement, Links, Model, Node, Object, SchemaGetter,
+    StoredEdge, SurrealCrud, SurrealCrudNode, SurrealRead, Writable,
 };
 pub use traits::patch_op::{PatchOp, PatchOpConversionError, Patchable};
 pub use traits::raw::Raw;
