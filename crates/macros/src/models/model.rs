@@ -1,5 +1,5 @@
 use proc_macro2::TokenStream;
-use quote::{ToTokens, quote};
+use quote::quote;
 use syn::{Expr, Meta, Token, punctuated::Punctuated};
 
 use crate::models::*;
@@ -106,17 +106,84 @@ fn expand_model_attribute(args: TokenStream, item: TokenStream) -> syn::Result<T
     ))
 }
 
-impl ToTokens for ModelReceiver {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        match self.expand() {
-            Ok(expanded) => tokens.extend(expanded),
-            Err(error) => tokens.extend(error.write_errors()),
-        }
+/// What a model whose derive failed still implements, beside the derive's error: a stub `Model`
+/// for a struct with an `id` (a node, edge or view), so its `RecordId<Self>` field and code
+/// naming the model raise no errors of their own (UMB-042). Nothing else is generated.
+pub(crate) fn failed_model_stub(input: &syn::DeriveInput) -> TokenStream {
+    let syn::Data::Struct(data) = &input.data else {
+        return TokenStream::new();
+    };
+    let has_id = data
+        .fields
+        .iter()
+        .any(|field| field.ident.as_ref().is_some_and(|ident| ident == "id"));
+    if !has_id {
+        return TokenStream::new();
     }
+    let crate_name = get_crate_name();
+    let ident = &input.ident;
+    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    // invariant: the derive's error fails the crate's compilation, so no stub method runs.
+    let unreachable = quote!(::std::unreachable!(
+        "`{}` failed to derive",
+        ::std::stringify!(#ident)
+    ));
+    quote!(
+        impl #impl_generics #crate_name::Model for #ident #ty_generics #where_clause {
+            type StructRenamedCreator = ();
+            const TABLE: &'static str = "";
+            const TABLE_PREFIX: ::std::option::Option<&'static str> = ::std::option::Option::None;
+
+            fn record_id(&self) -> &#crate_name::RecordId<Self> {
+                #unreachable
+            }
+
+            fn get_serializable_fields() -> ::std::vec::Vec<#crate_name::Field> {
+                #unreachable
+            }
+
+            fn get_linked_fields() -> ::std::vec::Vec<#crate_name::Field> {
+                #unreachable
+            }
+
+            fn get_link_one_fields() -> ::std::vec::Vec<#crate_name::Field> {
+                #unreachable
+            }
+
+            fn get_link_self_fields() -> ::std::vec::Vec<#crate_name::Field> {
+                #unreachable
+            }
+
+            fn get_link_one_and_self_fields() -> ::std::vec::Vec<#crate_name::Field> {
+                #unreachable
+            }
+
+            fn get_link_many_fields() -> ::std::vec::Vec<#crate_name::Field> {
+                #unreachable
+            }
+
+            fn define_table() -> #crate_name::Raw {
+                #unreachable
+            }
+
+            fn define_fields() -> ::std::vec::Vec<#crate_name::Raw> {
+                #unreachable
+            }
+
+            fn get_field_meta() -> ::std::vec::Vec<#crate_name::FieldMetadata> {
+                #unreachable
+            }
+        }
+    )
 }
 
 impl ModelReceiver {
-    fn expand(&self) -> ExtractorResult<TokenStream> {
+    /// The model's generated code.
+    ///
+    /// # Errors
+    ///
+    /// Every spanned error of the model's attributes and fields.
+    pub(crate) fn expand(&self) -> ExtractorResult<TokenStream> {
         let crate_name = get_crate_name();
         let model_attributes = ModelAttributes::new(self)?;
         let data_type = model_attributes.to_data_type();
@@ -129,6 +196,7 @@ impl ModelReceiver {
             __________connect,
             _____struct_marker_ident,
             _____table,
+            _____placement,
         } = VariablesModelMacro::new();
 
         let code_gen = Codegen::parse_fields(&model_attributes)?;
@@ -141,6 +209,7 @@ impl ModelReceiver {
             serialized_fmt_db_field_names_instance: own_stored_fields,
             flattened_objects,
             field_metadata,
+            nested_field_metadata,
             schema_field_idents,
             ..
         } = &code_gen;
@@ -173,9 +242,11 @@ impl ModelReceiver {
 
                     type Merge = #merge_ident #ty_generics;
 
-                    fn field_meta_on(#_____table: #crate_name::Table) -> ::std::vec::Vec<#crate_name::FieldMetadata> {
+                    fn field_meta_on(#_____placement: &#crate_name::FieldPlacement) -> ::std::vec::Vec<#crate_name::FieldMetadata> {
+                        let #_____table = #_____placement.table.clone();
                         ::std::iter::IntoIterator::into_iter([#( #field_metadata ),*])
-                            #( .chain(<#flattened_objects as #crate_name::Object>::field_meta_on(#_____table.clone())) )*
+                            #( .chain(<#flattened_objects as #crate_name::Object>::field_meta_on(#_____placement)) )*
+                            #( .chain(#nested_field_metadata) )*
                             .collect()
                     }
                 }
@@ -219,6 +290,12 @@ impl ModelReceiver {
         let writable = (records && !self.is_lightweight()).then(|| {
             quote!(
                 impl #impl_generics #crate_name::Writable for #struct_name_ident #ty_generics #where_clause {}
+            )
+        });
+        // A traversal ending at this model's schema reaches its records (Q25a).
+        let graph_target = matches!(data_type, DataType::Node | DataType::Edge).then(|| {
+            quote!(
+                impl #impl_generics #crate_name::GraphTarget<#struct_name_ident #ty_generics> for #schema #ty_generics #where_clause {}
             )
         });
         let stored_edge = (matches!(data_type, DataType::Edge) && !self.is_lightweight()).then(|| {
@@ -276,6 +353,8 @@ impl ModelReceiver {
             #writable
 
             #stored_edge
+
+            #graph_target
 
             #record_model
 
@@ -419,8 +498,12 @@ impl ModelReceiver {
         let VariablesModelMacro {
             _____struct_marker_ident,
             _____table,
+            _____placement,
             ..
         } = VariablesModelMacro::new();
+        // A SCHEMAFULL table refuses fields without definitions, so there embedded objects get
+        // definitions of their own fields (UMB-014).
+        let defines_nested = self.schemafull == Some(true);
         let Codegen {
             object_field_names,
             linked_fields,
@@ -429,6 +512,7 @@ impl ModelReceiver {
             link_one_and_self_fields,
             link_many_fields,
             field_metadata,
+            nested_field_metadata,
             flattened_objects,
             flattened_field_keys,
             renamed_serialized_fields_kv,
@@ -557,9 +641,14 @@ impl ModelReceiver {
 
                 // Flattened objects' fields are defined as this table's own.
                 fn get_field_meta() -> ::std::vec::Vec<#crate_name::FieldMetadata> {
-                    let #_____table = <Self as #crate_name::Model>::table();
+                    let #_____placement = &#crate_name::FieldPlacement::root(
+                        <Self as #crate_name::Model>::table(),
+                        #defines_nested,
+                    );
+                    let #_____table = #_____placement.table.clone();
                     ::std::iter::IntoIterator::into_iter([#( #field_metadata ),*])
-                        #( .chain(<#flattened_objects as #crate_name::Object>::field_meta_on(#_____table.clone())) )*
+                        #( .chain(<#flattened_objects as #crate_name::Object>::field_meta_on(#_____placement)) )*
+                        #( .chain(#nested_field_metadata) )*
                         .collect()
                 }
             }
