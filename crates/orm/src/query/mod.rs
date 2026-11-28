@@ -25,4 +25,5 @@ pub(crate) mod patch;
 pub(crate) mod projection;
 pub(crate) mod record_id;
 pub(crate) mod table_of;
+pub(crate) mod traversal;
 pub(crate) mod value_like;
