@@ -399,6 +399,15 @@ impl ToTokens for NodeEdgeMetadata<'_> {
                 }
             }
 
+            impl #edge_type_impl_generics ::std::convert::From<#edge_wrapper #edge_type_ty_generics> for #crate_name::Field #edge_type_where_clause {
+                fn from(edge: #edge_wrapper #edge_type_ty_generics) -> Self {
+                    #crate_name::Field::from(edge.0)
+                }
+            }
+
+            // A traversal ending at this edge step reaches the edge's records (Q25a).
+            impl #edge_type_impl_generics #crate_name::GraphTarget<#edge_relation_model_selected_ident #edge_type_ty_generics> for #edge_wrapper #edge_type_ty_generics #edge_type_where_clause {}
+
             impl #edge_type_impl_generics ::std::ops::Deref for #edge_wrapper #edge_type_ty_generics #edge_type_where_clause {
                 type Target = #edge_schema #edge_type_ty_generics;
 
