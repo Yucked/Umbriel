@@ -71,7 +71,7 @@ pub async fn prune_confirmed(
     selection: &[MigrationFilename],
 ) -> MigrationResult<()> {
     let dir = mig_config.get_migration_dir()?;
-    MigrationRunner::with_lock(db, reading, |_| async {
+    MigrationRunner::with_lock(db, reading, "prune", |_| async {
         for name in selection {
             delete_file(&dir.join(name.to_string()))?;
         }
@@ -116,7 +116,8 @@ pub(crate) fn delete_file(path: &Path) -> MigrationResult<()> {
 /// history records both commit; writing the one revision record makes them conflict, so the
 /// later one fails. A runner whose reading went stale, or that overlapped another, changes
 /// nothing more and fails with [`MigrationError::HistoryChanged`]; running again reads afresh.
-/// While a prune holds the history's lock, every other runner fails with
+/// While a prune, a rollback that deletes files, or a reset staging its files holds the history's
+/// lock, every other runner fails with
 /// [`MigrationError::HistoryLocked`].
 pub struct MigrationRunner {}
 
@@ -538,16 +539,17 @@ impl MigrationRunner {
     }
 
     /// Runs `work` with the history's lock, taken only if `reading` is still current, and
-    /// releases it afterwards, whether `work` succeeded or not. `work` gets the holder's name;
-    /// its transactions pass the lock's check with it, and start at the revision after
-    /// `reading`'s.
+    /// releases it afterwards, whether `work` succeeded or not. `work` gets the holder's name,
+    /// `kind` followed by a unique suffix; its transactions pass the lock's check with it, and
+    /// start at the revision after `reading`'s.
     #[cfg(any(feature = "cli", feature = "test-support"))]
     pub(crate) async fn with_lock<T, F: Future<Output = MigrationResult<T>>>(
         db: &Surreal<impl Connection>,
         reading: &HistoryReading,
+        kind: &str,
         work: impl FnOnce(String) -> F,
     ) -> MigrationResult<T> {
-        let holder = format!("prune-{}", uuid::Uuid::new_v4().simple());
+        let holder = format!("{kind}-{}", uuid::Uuid::new_v4().simple());
         Self::take_lock(db, reading, &holder).await?;
         let outcome = work(holder.clone()).await;
         let released = Self::release_lock(db, &holder).await;

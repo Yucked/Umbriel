@@ -132,7 +132,7 @@ impl Down {
             &listed,
         )?;
         let dir = &file_manager.get_migration_dir()?;
-        MigrationRunner::with_lock(db, plan.reading(), |holder| async move {
+        MigrationRunner::with_lock(db, plan.reading(), "prune", |holder| async move {
             // Taking the lock wrote the revision after the plan's.
             let revision = plan.reading().revision + 1;
             MigrationRunner::execute_rollback(db, plan, Some(&holder), revision, |name| {
