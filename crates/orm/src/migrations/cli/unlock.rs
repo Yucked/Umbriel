@@ -18,8 +18,8 @@ impl Unlock {
     }
 
     /// Releases the history's lock, once `prompter` confirms its holder (unless `--yes`). A
-    /// prune holds the lock while it deletes files, so release it only when no prune is
-    /// running. Without a lock, nothing is asked or changed.
+    /// prune or rollback holds the lock while it deletes files, and a reset while it stages its
+    /// own, so release it only when none is running. Without a lock, nothing is asked or changed.
     ///
     /// # Errors
     ///

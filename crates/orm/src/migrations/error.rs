@@ -213,11 +213,12 @@ pub enum MigrationError {
     )]
     HistoryChanged,
 
-    /// A prune holds the history's lock while it deletes files, so nothing is applied or rolled
-    /// back until it ends. A lock an interrupted prune left behind is released with `unlock`.
+    /// A prune or rollback holds the history's lock while it deletes files, and a reset while it
+    /// stages its own, so nothing is applied or rolled back until it ends. A lock an interrupted
+    /// one left behind is released with `unlock`.
     #[error(
-        "The migration history is locked by `{holder}`. If no prune is running, release the \
-        lock with `unlock`"
+        "The migration history is locked by `{holder}`. If no prune, rollback or reset is \
+        running, release the lock with `unlock`"
     )]
     HistoryLocked {
         /// Who holds the lock.
