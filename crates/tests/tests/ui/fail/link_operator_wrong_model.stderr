@@ -1,0 +1,33 @@
+error[E0271]: type mismatch resolving `<[RecordId<Ship>; 1] as IntoIterator>::Item == RecordId<Weapon>`
+  --> tests/ui/fail/link_operator_wrong_model.rs:25:34
+   |
+25 |     let _ = schema.weapon.inside([Ship::id("one")]);
+   |                           ------ ^^^^^^^^^^^^^^^^^ expected `RecordId<Weapon>`, found `RecordId<Ship>`
+   |                           |
+   |                           required by a bound introduced by this call
+   |
+   = note: expected struct `RecordId<Weapon>`
+              found struct `RecordId<Ship>`
+note: required by a bound in `__5Pilot6weaponField::inside`
+  --> tests/ui/fail/link_operator_wrong_model.rs:13:1
+   |
+13 | #[model(node, table = "pilot")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `__5Pilot6weaponField::inside`
+   = note: this error originates in the derive macro `umbriel::__private::ModelCodegen` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/ui/fail/link_operator_wrong_model.rs:26:35
+   |
+26 |     let _ = schema.ships.contains(Weapon::id("laser"));
+   |                          -------- ^^^^^^^^^^^^^^^^^^^ expected `RecordId<Ship>`, found `RecordId<Weapon>`
+   |                          |
+   |                          arguments to this method are incorrect
+   |
+   = note: expected struct `RecordId<Ship>`
+              found struct `RecordId<Weapon>`
+note: method defined here
+  --> tests/ui/fail/link_operator_wrong_model.rs:13:1
+   |
+13 | #[model(node, table = "pilot")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the derive macro `umbriel::__private::ModelCodegen` (in Nightly builds, run with -Z macro-backtrace for more info)
