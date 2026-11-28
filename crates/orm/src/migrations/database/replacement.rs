@@ -47,13 +47,51 @@ fn io_error(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Migr
     }
 }
 
-/// What a reset read and wrote: the history it replaces, at its revision, and its migration,
-/// by name and checksums. Kept in the backup directory as `key value` lines.
+/// The namespace and database a connection has selected, which a reset is bound to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DatabaseId {
+    namespace: String,
+    database: String,
+}
+
+impl DatabaseId {
+    /// The namespace and database `db` has selected.
+    ///
+    /// # Errors
+    ///
+    /// The query's failure.
+    pub(crate) async fn of(db: &Surreal<impl Connection>) -> MigrationResult<Self> {
+        let mut response = db
+            .query("RETURN session::ns(); RETURN session::db();")
+            .await?;
+        let namespace: Option<String> = response.take(0)?;
+        let database: Option<String> = response.take(1)?;
+        Ok(Self {
+            namespace: namespace.unwrap_or_default(),
+            database: database.unwrap_or_default(),
+        })
+    }
+}
+
+/// The applied migrations of `reading` as (recorded name, up checksum), in file order.
+fn applied_with_checksums(reading: &HistoryReading) -> Vec<(String, String)> {
+    reading
+        .applied
+        .values()
+        .map(|migration| (migration.name.clone(), migration.checksum_up.to_string()))
+        .collect()
+}
+
+/// What a reset read and wrote: the database it is for, the history it replaces at its revision
+/// with each migration's checksum, and its migration, by name and checksums. Two databases with
+/// the same history are told apart by the database. Kept in the backup directory as `key value`
+/// lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ResetRecord {
+    target: DatabaseId,
     revision: i64,
-    /// The replaced history's recorded names, in file order.
-    old: Vec<String>,
+    /// The replaced history's recorded names and up checksums, in file order.
+    old: Vec<(String, String)>,
     /// The reset migration's up (or only) file name.
     replacement: MigrationFilename,
     checksum_up: String,
@@ -61,11 +99,16 @@ pub(crate) struct ResetRecord {
 }
 
 impl ResetRecord {
-    /// The record of a reset that replaces `reading` with `migration`.
-    pub(crate) fn new(reading: &HistoryReading, migration: &MigrationFile) -> Self {
+    /// The record of a reset of `target` that replaces `reading` with `migration`.
+    pub(crate) fn new(
+        target: DatabaseId,
+        reading: &HistoryReading,
+        migration: &MigrationFile,
+    ) -> Self {
         Self {
+            target,
             revision: reading.revision,
-            old: reading.names().map(str::to_owned).collect(),
+            old: applied_with_checksums(reading),
             replacement: migration.name_forward().clone(),
             checksum_up: Checksum::generate_from_content(migration.up_content()).to_string(),
             checksum_down: migration
@@ -77,14 +120,18 @@ impl ResetRecord {
     /// Writes the record into `backup`.
     pub(crate) fn write(&self, backup: &Path) -> MigrationResult<()> {
         let mut text = format!(
-            "revision {}\nreplacement {}\nchecksum_up {}\n",
-            self.revision, self.replacement, self.checksum_up
+            "namespace {}\ndatabase {}\nrevision {}\nreplacement {}\nchecksum_up {}\n",
+            self.target.namespace,
+            self.target.database,
+            self.revision,
+            self.replacement,
+            self.checksum_up
         );
         if let Some(checksum_down) = &self.checksum_down {
             text.push_str(&format!("checksum_down {checksum_down}\n"));
         }
-        for name in &self.old {
-            text.push_str(&format!("old {name}\n"));
+        for (name, checksum) in &self.old {
+            text.push_str(&format!("old {checksum} {name}\n"));
         }
         let path = backup.join(RECORD_FILE);
         fs::write(&path, text).map_err(io_error("writing the reset record", &path))
@@ -106,25 +153,36 @@ impl ResetRecord {
                 source: io::Error::from(io::ErrorKind::InvalidData),
             })),
         };
+        let (mut namespace, mut database) = (None, None);
         let (mut revision, mut replacement, mut checksum_up) = (None, None, None);
         let (mut checksum_down, mut old) = (None, Vec::new());
         for line in text.lines() {
             let (key, value) = line.split_once(' ').ok_or_else(invalid)?;
             match key {
+                "namespace" => namespace = Some(value.to_owned()),
+                "database" => database = Some(value.to_owned()),
                 "revision" => revision = Some(value.parse().map_err(|_| invalid())?),
                 "replacement" => replacement = Some(MigrationFilename::try_from(value.to_owned())?),
                 "checksum_up" => checksum_up = Some(value.to_owned()),
                 "checksum_down" => checksum_down = Some(value.to_owned()),
-                "old" => old.push(value.to_owned()),
+                // The checksum first: a checksum holds no space, a name may.
+                "old" => {
+                    let (checksum, name) = value.split_once(' ').ok_or_else(invalid)?;
+                    old.push((name.to_owned(), checksum.to_owned()));
+                }
                 _ => return Err(invalid()),
             }
         }
-        let (Some(revision), Some(replacement), Some(checksum_up)) =
-            (revision, replacement, checksum_up)
+        let (Some(namespace), Some(database), Some(revision), Some(replacement), Some(checksum_up)) =
+            (namespace, database, revision, replacement, checksum_up)
         else {
             return Err(invalid());
         };
         Ok(Some(Self {
+            target: DatabaseId {
+                namespace,
+                database,
+            },
             revision,
             old,
             replacement,
@@ -133,14 +191,19 @@ impl ResetRecord {
         }))
     }
 
-    /// Whether `reading` is the history the reset read.
-    fn matches_old(&self, reading: &HistoryReading) -> bool {
-        reading.revision == self.revision && reading.names().eq(self.old.iter().map(String::as_str))
+    /// Whether `reading`, of the database `target`, is the history the reset read: the same
+    /// database, revision, migrations and checksums.
+    fn matches_old(&self, target: &DatabaseId, reading: &HistoryReading) -> bool {
+        *target == self.target
+            && reading.revision == self.revision
+            && applied_with_checksums(reading) == self.old
     }
 
-    /// Whether `reading` holds the reset's migration alone: the replacement committed.
-    fn matches_replacement(&self, reading: &HistoryReading) -> bool {
-        reading.applied.len() == 1
+    /// Whether `reading`, of the database `target`, holds the reset's migration alone: the
+    /// replacement committed there.
+    fn matches_replacement(&self, target: &DatabaseId, reading: &HistoryReading) -> bool {
+        *target == self.target
+            && reading.applied.len() == 1
             && reading
                 .applied
                 .get(&self.replacement.to_up())
@@ -218,6 +281,24 @@ pub fn swap_migration_files(
     Ok(())
 }
 
+/// Fails while a reset of `dir` waits for its migration to be applied: that migration is not in
+/// the history yet, so a prune would delete it, and with it the way to finish the reset.
+///
+/// # Errors
+///
+/// [`MigrationError::ResetIncomplete`] naming the reset's backup.
+pub(crate) fn check_no_pending_reset(dir: &Path) -> MigrationResult<()> {
+    let backup = reset_backup_dir(dir);
+    if fs::exists(&backup).map_err(io_error("checking the reset backup", &backup))? {
+        return Err(MigrationError::ResetIncomplete {
+            backup,
+            staging: None,
+            source: None,
+        });
+    }
+    Ok(())
+}
+
 /// Removes the reset's backup: its record and the replaced files it kept.
 fn remove_backup(backup: &Path) -> MigrationResult<()> {
     fs::remove_dir_all(backup).map_err(io_error("removing the reset backup", backup))
@@ -262,12 +343,13 @@ pub(crate) async fn replace_history(
         staging: None,
         source: None,
     };
+    let target = DatabaseId::of(db).await?;
     let reading = HistoryReading::read(db).await?;
     reading.check_unlocked()?;
-    if record.matches_replacement(&reading) {
+    if record.matches_replacement(&target, &reading) {
         return remove_backup(&backup);
     }
-    if !record.matches_old(&reading) {
+    if !record.matches_old(&target, &reading) {
         return Err(incomplete());
     }
     let Some(replacement) = mig_config
@@ -281,17 +363,20 @@ pub(crate) async fn replace_history(
     remove_backup(&backup)
 }
 
-/// Replaces `dir`'s migration files with `migration`, recording that it replaces `reading`:
-/// staged, recorded in the backup, then swapped in. A failure before the swap completes leaves
-/// the original files in place and removes what this created, unless the swap's undo failed.
+/// Replaces `dir`'s migration files with `migration`, recording that it replaces `reading` of
+/// the database `target`: staged, recorded in the backup, then swapped in. A failure before the
+/// swap completes leaves the original files in place and removes the directories this reset
+/// created, and only those, unless the swap's undo failed.
 ///
 /// # Errors
 ///
 /// [`MigrationError::ResetIncomplete`] when an earlier reset's backup is still there, or when
-/// the swap could not be undone; otherwise the failure of writing or moving a file.
+/// the swap could not be undone; otherwise the failure of creating a directory (a staging
+/// directory another reset holds, say), or of writing or moving a file.
 pub(crate) fn stage_reset(
     dir: &Path,
     mig_config: &MigrationConfig,
+    target: DatabaseId,
     reading: &HistoryReading,
     migration: &MigrationFile,
 ) -> MigrationResult<()> {
@@ -305,24 +390,25 @@ pub(crate) fn stage_reset(
             source: None,
         });
     }
+    // `create_dir` fails when the directory exists, so a directory is this reset's only once it
+    // created it; one an interrupted or concurrent reset left is never removed.
+    let mut created = Vec::new();
     let staged = (|| -> MigrationResult<()> {
         fs::create_dir(&staging).map_err(io_error("creating the reset staging", &staging))?;
+        created.push(staging.clone());
         migration.create_file(&mig_config.clone().set_custom_path(&staging))?;
         fs::create_dir(&backup).map_err(io_error("creating the reset backup", &backup))?;
-        ResetRecord::new(reading, migration).write(&backup)?;
+        created.push(backup.clone());
+        ResetRecord::new(target, reading, migration).write(&backup)?;
         swap_migration_files(dir, &staging, &backup, |from, to| fs::rename(from, to))
     })();
     match staged {
         Err(error @ MigrationError::ResetIncomplete { .. }) => Err(error),
         Err(error) => {
-            // The original files are in place. Only what this reset created goes: the staged
-            // files and the record. Left behind, they would block the next reset.
-            let removed = [&staging, &backup].into_iter().try_for_each(|created| {
-                match fs::remove_dir_all(created) {
-                    Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                    _ => Ok(()),
-                }
-            });
+            // The original files are in place. Only the directories this reset created go,
+            // with the staged files and the record in them: left behind, they would block the
+            // next reset.
+            let removed = created.iter().try_for_each(fs::remove_dir_all);
             match removed {
                 Ok(()) => Err(error),
                 Err(_) => Err(MigrationError::ResetIncomplete {
@@ -361,17 +447,28 @@ pub(crate) async fn settle_failed_reset(
         Ok(None) => return Err(error),
         Err(_) => return Err(incomplete(error)),
     };
+    let target = match DatabaseId::of(db).await {
+        Ok(target) => target,
+        // The commit status is unknown: the backup stays, with the migration's failure as the
+        // cause, and the lookup's own failure is reported alongside it.
+        Err(lookup) => {
+            log::error!("{lookup}");
+            return Err(incomplete(error));
+        }
+    };
     match HistoryReading::read(db).await {
-        Ok(reading) if record.matches_old(&reading) => match restore(dir, &backup, &record) {
-            Ok(()) => Err(error),
-            // What is left to do is recover the files, so the restore's failure is the cause;
-            // the migration's own failure is reported alongside it.
-            Err(restore_error) => {
-                log::error!("{error}");
-                Err(incomplete(restore_error))
+        Ok(reading) if record.matches_old(&target, &reading) => {
+            match restore(dir, &backup, &record) {
+                Ok(()) => Err(error),
+                // What is left to do is recover the files, so the restore's failure is the cause;
+                // the migration's own failure is reported alongside it.
+                Err(restore_error) => {
+                    log::error!("{error}");
+                    Err(incomplete(restore_error))
+                }
             }
-        },
-        Ok(reading) if record.matches_replacement(&reading) => {
+        }
+        Ok(reading) if record.matches_replacement(&target, &reading) => {
             log::warn!("{error}; the reset's migration committed nonetheless");
             remove_backup(&backup)
         }
