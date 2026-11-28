@@ -286,3 +286,96 @@ mod link_paths {
         );
     }
 }
+
+/// T22: a link field's membership operators take ids of the linked model; any other operand
+/// still goes through `Field`.
+mod typed_operators {
+    use super::*;
+
+    /// The aliens matching `condition`, by key, in key order.
+    async fn aliens_where(db: &Surreal<Any>, condition: &impl Render) -> Vec<String> {
+        read(
+            db,
+            &format!(
+                "SELECT VALUE record::id(id) FROM alien WHERE {} ORDER BY id;",
+                condition.to_debug_sql()
+            ),
+        )
+        .await
+    }
+
+    async fn armed_aliens() -> (Surreal<Any>, TestDb) {
+        let (db, guard) = db().await;
+        assert!(
+            succeeds(
+                &db,
+                "CREATE alien:zorg SET weapon = weapon:laser, ally = alien:blip, \
+                 spaceShips = [space_ship:one, space_ship:two]; \
+                 CREATE alien:blip SET weapon = weapon:sword, ally = alien:zorg, \
+                 spaceShips = [space_ship:two];"
+            )
+            .await,
+            "the aliens are created"
+        );
+        (db, guard)
+    }
+
+    #[tokio::test]
+    async fn a_single_link_is_in_or_not_in_ids_of_its_model() {
+        let (db, _guard) = armed_aliens().await;
+        let schema = Alien::schema();
+        assert_eq!(
+            aliens_where(&db, &schema.weapon.inside([Weapon::id("laser")])).await,
+            ["zorg"]
+        );
+        assert_eq!(
+            aliens_where(&db, &schema.weapon.not_inside([Weapon::id("laser")])).await,
+            ["blip"]
+        );
+        assert_eq!(
+            aliens_where(
+                &db,
+                &schema.ally.inside([Alien::id("zorg"), Alien::id("blip")])
+            )
+            .await,
+            ["blip", "zorg"]
+        );
+    }
+
+    #[tokio::test]
+    async fn many_links_contain_one_or_several_ids_of_their_model() {
+        let (db, _guard) = armed_aliens().await;
+        let ships = Alien::schema().spaceShips;
+        let one = || SpaceShip::id("one");
+        let two = || SpaceShip::id("two");
+        assert_eq!(aliens_where(&db, &ships.contains(one())).await, ["zorg"]);
+        assert_eq!(
+            aliens_where(&db, &ships.contains_not(one())).await,
+            ["blip"]
+        );
+        assert_eq!(
+            aliens_where(&db, &ships.contains_any([one(), two()])).await,
+            ["blip", "zorg"]
+        );
+        assert_eq!(
+            aliens_where(&db, &ships.contains_all([one(), two()])).await,
+            ["zorg"]
+        );
+        assert_eq!(
+            aliens_where(&db, &ships.contains_none([one()])).await,
+            ["blip"]
+        );
+    }
+
+    /// The generic operators stay reachable through the `Field` a link field dereferences to.
+    #[test]
+    fn the_untyped_operators_remain_on_the_field() {
+        let weapon = Alien::schema().weapon;
+        assert_eq!(
+            (*weapon).inside(Field::new("allowed")).to_debug_sql(),
+            Field::new("weapon")
+                .inside(Field::new("allowed"))
+                .to_debug_sql()
+        );
+    }
+}
