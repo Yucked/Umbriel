@@ -1,5 +1,5 @@
 use crate::migrations::{
-    database::{db_runner::prune_confirmed, migration_model::HistoryReading},
+    database::{db_runner::prune_confirmed, migration_model::HistoryReading, replacement},
     *,
 };
 use clap::Args;
@@ -26,12 +26,14 @@ impl Prune {
     ///
     /// # Errors
     ///
-    /// [`MigrationError::NoHistory`] when the database has no history table,
-    /// [`MigrationError::Declined`], [`MigrationError::HistoryChanged`] when the history changed
-    /// after the list was made, and the failure of connecting or deleting a file.
+    /// [`MigrationError::ResetIncomplete`] while a reset waits for its migration, which is not
+    /// applied yet and must not be pruned; [`MigrationError::NoHistory`] when the database has no
+    /// history table; [`MigrationError::Declined`]; [`MigrationError::HistoryChanged`] when the
+    /// history changed after the list was made; and the failure of connecting or deleting a file.
     pub async fn run(&self, cli: &mut Migrator, prompter: impl Prompter) -> MigrationResult<()> {
         cli.setup_db().await?;
         let file_manager = cli.file_manager();
+        replacement::check_no_pending_reset(&file_manager.get_migration_dir()?)?;
         let db = cli.db()?;
         let reading = HistoryReading::read(db).await?;
         reading.check_unlocked()?;
