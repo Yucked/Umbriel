@@ -501,10 +501,88 @@ pub trait Object: SurrealValue + SchemaGetter {
     #[doc(hidden)]
     type Merge: crate::MergeFields + Default;
 
-    /// The metadata and definitions of this object's fields as top-level fields of `table`, for
-    /// a model that flattens this object.
+    /// The metadata and definitions of this object's fields where `placement` puts them: as
+    /// top-level fields of a table, for a model that flattens this object, or under the path of
+    /// the field that embeds it.
     #[doc(hidden)]
-    fn field_meta_on(table: Table) -> Vec<FieldMetadata>;
+    fn field_meta_on(placement: &FieldPlacement) -> Vec<FieldMetadata>;
+
+    /// The definitions of this object's fields under the field `name` that embeds it, when
+    /// `placement` defines embedded objects (a SCHEMAFULL table, which refuses fields without
+    /// definitions); otherwise none. `optional` says whether the embedding field may be `NONE`.
+    #[doc(hidden)]
+    fn nested_field_meta(
+        placement: &FieldPlacement,
+        name: &str,
+        optional: bool,
+    ) -> Vec<FieldMetadata>
+    where
+        Self: Sized,
+    {
+        if !placement.defines_nested() {
+            return Vec::new();
+        }
+        Self::field_meta_on(&placement.nested(name, optional))
+    }
+}
+
+/// Where generated field definitions go: a table, the path of an embedding field when they
+/// define an embedded object's fields, and whether that path may be `NONE`, which makes every
+/// field under it optional too. Generated code builds it; it is not part of the public API.
+#[doc(hidden)]
+#[derive(Debug, Clone)]
+pub struct FieldPlacement {
+    /// The table the fields are defined on.
+    pub table: Table,
+    prefix: Option<Field>,
+    optional: bool,
+    nested: bool,
+}
+
+impl FieldPlacement {
+    /// The top level of `table`; `nested` says whether embedded objects get definitions of
+    /// their own fields, as a SCHEMAFULL table needs.
+    pub fn root(table: Table, nested: bool) -> Self {
+        Self {
+            table,
+            prefix: None,
+            optional: false,
+            nested,
+        }
+    }
+
+    /// The placement of the fields of an object embedded in the field `name`.
+    pub fn nested(&self, name: &str, optional: bool) -> Self {
+        Self {
+            table: self.table.clone(),
+            prefix: Some(self.field(name)),
+            optional: self.optional || optional,
+            nested: self.nested,
+        }
+    }
+
+    /// Whether embedded objects get definitions of their own fields.
+    pub fn defines_nested(&self) -> bool {
+        self.nested
+    }
+
+    /// The path of the field `name` here: `name`, or `parent.name` under an embedding field.
+    pub fn field(&self, name: &str) -> Field {
+        match &self.prefix {
+            Some(prefix) => prefix.clone().with_field(name),
+            None => Field::new(name),
+        }
+    }
+
+    /// `kind`, made optional under an embedding field that may be `NONE`: SurrealDB checks a
+    /// nested field's type even when its parent is absent.
+    pub fn kind(&self, kind: types::Kind) -> types::Kind {
+        if self.optional {
+            types::Kind::option(kind)
+        } else {
+            kind
+        }
+    }
 }
 
 /// Trait for getting the schema of a node for generating graph strings
