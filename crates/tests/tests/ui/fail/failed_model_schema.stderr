@@ -1,0 +1,5 @@
+error: the table must be the struct name in snake case, `user`; set `#[orm(relax_table)]` to name it freely
+ --> tests/ui/fail/failed_model_schema.rs:4:23
+  |
+4 | #[model(node, table = "person")]
+  |                       ^^^^^^^^
