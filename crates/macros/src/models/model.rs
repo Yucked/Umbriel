@@ -106,20 +106,14 @@ fn expand_model_attribute(args: TokenStream, item: TokenStream) -> syn::Result<T
     ))
 }
 
-/// What a model whose derive failed still implements, beside the derive's error: a stub `Model`
-/// for a struct with an `id` (a node, edge or view), so its `RecordId<Self>` field and code
-/// naming the model raise no errors of their own (UMB-042). Nothing else is generated.
+/// What a model whose derive failed still implements, beside the derive's error: a stub
+/// `SchemaGetter` for any struct, whose schema is `()`, and a stub `Model` for a struct with an
+/// `id` (a node, edge or view), so its `RecordId<Self>` field and code naming the model or
+/// getting its schema raise no errors of their own (UMB-042). Nothing else is generated.
 pub(crate) fn failed_model_stub(input: &syn::DeriveInput) -> TokenStream {
     let syn::Data::Struct(data) = &input.data else {
         return TokenStream::new();
     };
-    let has_id = data
-        .fields
-        .iter()
-        .any(|field| field.ident.as_ref().is_some_and(|ident| ident == "id"));
-    if !has_id {
-        return TokenStream::new();
-    }
     let crate_name = get_crate_name();
     let ident = &input.ident;
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
@@ -128,7 +122,29 @@ pub(crate) fn failed_model_stub(input: &syn::DeriveInput) -> TokenStream {
         "`{}` failed to derive",
         ::std::stringify!(#ident)
     ));
+    let schema_getter = quote!(
+        impl #impl_generics #crate_name::SchemaGetter for #ident #ty_generics #where_clause {
+            type Schema = ();
+
+            fn schema() -> Self::Schema {
+                #unreachable
+            }
+
+            fn schema_prefixed(_prefix: impl ::std::convert::Into<#crate_name::Field>) -> Self::Schema {
+                #unreachable
+            }
+        }
+    );
+    let has_id = data
+        .fields
+        .iter()
+        .any(|field| field.ident.as_ref().is_some_and(|ident| ident == "id"));
+    if !has_id {
+        return schema_getter;
+    }
     quote!(
+        #schema_getter
+
         impl #impl_generics #crate_name::Model for #ident #ty_generics #where_clause {
             type StructRenamedCreator = ();
             const TABLE: &'static str = "";
