@@ -214,6 +214,17 @@ impl Codegen<'_> {
             .into());
         }
 
+        // An object's fields are defined where the object is placed, under the path of the field
+        // embedding it or on the table flattening it, which a hand-written statement can't follow.
+        if define.is_some() && matches!(self.data_type(), DataType::Object) {
+            return Err(syn::Error::new_spanned(
+                &ident,
+                "`define` names its own field and table, so it cannot be used on a field of an \
+                 `object` model, which is defined where the object is embedded or flattened",
+            )
+            .into());
+        }
+
         if value.is_some() && default_always.is_some() {
             return Err(syn::Error::new_spanned(
                 &ident,
