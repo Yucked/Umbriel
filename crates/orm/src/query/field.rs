@@ -856,6 +856,13 @@ impl Field {
         self
     }
 
+    /// Whether the path takes at least one graph or reference step.
+    pub(crate) fn has_graph_step(&self) -> bool {
+        self.parts
+            .iter()
+            .any(|part| matches!(part, IdiomPart::Graph(_)))
+    }
+
     /// Whether the path is a single expression, such as a parameter holding a field name, whose
     /// field is known only when SurrealDB evaluates it.
     pub(crate) fn is_expression(&self) -> bool {

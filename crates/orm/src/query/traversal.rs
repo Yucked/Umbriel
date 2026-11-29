@@ -23,9 +23,15 @@ pub struct Traversal<T> {
 }
 
 /// The traversal `path` ends at: built from a model's schema, it reaches records of the model of
-/// its last step, whatever the hops before it.
+/// its last step, whatever the hops before it. The path needs at least one graph step: a bare
+/// schema (`Person::schema()`) or record (`Person::with(id)`) names no records to reach.
+///
+/// # Errors
+///
+/// [`Error::QueryBuilder`] when `path` has no graph step.
 ///
 /// ```rust
+/// # fn main() -> umbriel::Result<()> {
 /// use umbriel::{E, LinkOne, Model, Node, RecordId, Relate, Render, model, traverse};
 ///
 /// #[model(node, table = "person")]
@@ -53,17 +59,28 @@ pub struct Traversal<T> {
 ///         .person(E)
 ///         .knows__(E)
 ///         .person(E),
-/// );
+/// )?;
 /// assert_eq!(
 ///     friends_of_friends.to_debug_sql(),
 ///     "RETURN person:alice->knows->person->knows->person;"
 /// );
+///
+/// // No step: nothing to reach.
+/// assert!(traverse(Person::with(Person::id("alice"))).is_err());
+/// # Ok(())
+/// # }
 /// ```
-pub fn traverse<M: Model, S: GraphTarget<M>>(path: S) -> Traversal<M> {
-    Traversal {
-        path: path.into(),
-        target: PhantomData,
+pub fn traverse<M: Model, S: GraphTarget<M>>(path: S) -> Result<Traversal<M>> {
+    let path = path.into();
+    if !path.has_graph_step() {
+        return Err(Error::QueryBuilder(
+            "a traversal needs at least one graph step, such as `.knows__(E)`".to_owned(),
+        ));
     }
+    Ok(Traversal {
+        path,
+        target: PhantomData,
+    })
 }
 
 impl<T: Model> Traversal<T> {
