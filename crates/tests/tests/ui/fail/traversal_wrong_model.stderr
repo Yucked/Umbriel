@@ -1,10 +1,10 @@
 error[E0308]: mismatched types
   --> tests/ui/fail/traversal_wrong_model.rs:29:9
    |
-28 |     let _: umbriel::Traversal<Robot> =
-   |            ------------------------- expected due to this
+28 |     let _: umbriel::Result<umbriel::Traversal<Robot>> =
+   |            ------------------------------------------ expected due to this
 29 |         traverse(Person::with(Person::id("alice")).knows__(E).person(E));
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Traversal<Robot>`, found `Traversal<Person>`
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Traversal<Robot>, Error>`, found `Result<Traversal<Person>, Error>`
    |
-   = note: expected struct `Traversal<Robot>`
-              found struct `Traversal<Person>`
+   = note: expected enum `Result<Traversal<Robot>, Error>`
+              found enum `Result<Traversal<Person>, Error>`

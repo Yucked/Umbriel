@@ -25,6 +25,6 @@ pub type PersonKnowsPerson = Knows<Person, Person>;
 
 // Q25a: a traversal is typed by the model it ends at.
 fn main() {
-    let _: umbriel::Traversal<Robot> =
+    let _: umbriel::Result<umbriel::Traversal<Robot>> =
         traverse(Person::with(Person::id("alice")).knows__(E).person(E));
 }
