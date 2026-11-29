@@ -125,9 +125,7 @@ const CHILD: &str = "UMBRIEL_TEST_CLI_CHILD";
 /// it printed. Credentials come from the environment, so each case runs where it can set its own
 /// without touching this process's.
 fn child_output(test: &str, case: &str, environment: &[(&str, &str)]) -> String {
-    let module = module_path!()
-        .split_once("::")
-        .map_or("", |(_, rest)| rest);
+    let module = module_path!().split_once("::").map_or("", |(_, rest)| rest);
     let mut command = std::process::Command::new(std::env::current_exe().expect("the test binary"));
     command
         .args(["--exact", &format!("{module}::{test}"), "--nocapture"])
@@ -184,7 +182,10 @@ fn help_names_the_credential_variables_but_hides_the_password() {
         ],
     );
     assert!(help.contains("UMBRIEL_PASS"), "{help}");
-    assert!(help.contains("example-user"), "the user is read from the environment: {help}");
+    assert!(
+        help.contains("example-user"),
+        "the user is read from the environment: {help}"
+    );
     assert!(!help.contains("example-secret-password"), "{help}");
 }
 

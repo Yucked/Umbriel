@@ -570,7 +570,9 @@ mod data_removal {
 
     impl DbResources for Bare {
         fn tables(&self) -> Vec<Raw> {
-            vec![Raw::new("DEFINE TABLE gadget TYPE NORMAL SCHEMAFULL PERMISSIONS NONE;")]
+            vec![Raw::new(
+                "DEFINE TABLE gadget TYPE NORMAL SCHEMAFULL PERMISSIONS NONE;",
+            )]
         }
     }
 
