@@ -3,7 +3,9 @@
 
 use pretty_assertions::assert_eq;
 use surrealdb::{Surreal, engine::any::Any};
-use umbriel::{E, LinkOne, Model, Node, RecordId, Relate, Render, model, traverse, types::ToSql};
+use umbriel::{
+    E, LinkOne, Model, Node, RecordId, Relate, Render, SchemaGetter, model, traverse, types::ToSql,
+};
 use umbriel_tests::*;
 
 #[model(node, table = "person")]
@@ -61,12 +63,14 @@ async fn a_two_hop_traversal_decodes_to_the_last_models_ids() {
             .knows__(E)
             .person(E),
     )
+    .expect("a graph path")
     .execute(&db)
     .await
     .expect("traversed");
     assert_eq!(keys(&friends_of_friends), ["person:carol", "person:dan"]);
 
     let friends = traverse(Person::with(Person::id("alice")).knows__(E).person(E))
+        .expect("a graph path")
         .execute(&db)
         .await
         .expect("traversed");
@@ -79,6 +83,7 @@ async fn a_traversal_ending_at_an_edge_decodes_to_its_ids() {
     let (db, _guard) = acquaintances().await;
     let edges: Vec<RecordId<PersonKnowsPerson>> =
         traverse(Person::with(Person::id("bob")).knows__(E))
+            .expect("a graph path")
             .execute(&db)
             .await
             .expect("traversed");
@@ -89,7 +94,21 @@ async fn a_traversal_ending_at_an_edge_decodes_to_its_ids() {
 fn a_traversal_renders_as_its_return() {
     let path = Person::with(Person::id("alice")).knows__(E).person(E);
     assert_eq!(
-        traverse(path).to_debug_sql(),
+        traverse(path).expect("a graph path").to_debug_sql(),
         "RETURN person:alice->knows->person;"
     );
+}
+
+/// A bare schema or record takes no graph step, so it names no records to reach.
+#[test]
+fn a_path_without_a_graph_step_is_refused() {
+    for result in [
+        traverse(Person::schema()),
+        traverse(Person::with(Person::id("alice"))),
+    ] {
+        assert!(
+            matches!(&result, Err(umbriel::Error::QueryBuilder(_))),
+            "{result:?}"
+        );
+    }
 }
