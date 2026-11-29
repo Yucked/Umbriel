@@ -19,7 +19,10 @@ use std::{
 use surrealdb::{Connection, Surreal};
 
 use super::{db_runner::run_transaction, migration_model::HistoryReading};
-use crate::migrations::*;
+use crate::migrations::{
+    files::directory_lock::{move_all, sibling},
+    *,
+};
 
 /// The file in the backup directory recording the reset.
 const RECORD_FILE: &str = "reset.record";
@@ -32,14 +35,6 @@ pub fn reset_backup_dir(dir: &Path) -> PathBuf {
 /// The directory a reset writes its new migration files of `dir` into, beside it.
 pub(crate) fn reset_staging_dir(dir: &Path) -> PathBuf {
     sibling(dir, "reset-staging")
-}
-
-/// `<dir>.<suffix>` beside `dir`, so moves between them stay on one file system.
-fn sibling(dir: &Path, suffix: &str) -> PathBuf {
-    let mut name = dir.file_name().unwrap_or_default().to_os_string();
-    name.push(".");
-    name.push(suffix);
-    dir.with_file_name(name)
 }
 
 fn io_error(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> MigrationError {
@@ -236,27 +231,15 @@ pub fn swap_migration_files(
                 .map(|name| (staging.join(name.to_string()), dir.join(name.to_string()))),
         )
         .collect::<Vec<_>>();
-    for (done, (from, to)) in moves.iter().enumerate() {
-        let Err(source) = rename(from, to) else {
-            continue;
-        };
-        let error = MigrationError::Io {
-            action: "moving the migration file",
-            path: from.clone(),
-            source,
-        };
-        for (from, to) in moves[..done].iter().rev() {
-            if rename(to, from).is_err() {
-                return Err(MigrationError::ResetIncomplete {
-                    backup: backup.to_owned(),
-                    staging: Some(staging.to_owned()),
-                    source: Some(Box::new(error)),
-                });
-            }
-        }
-        return Err(error);
+    match move_all(&moves, &mut rename) {
+        Ok(()) => Ok(()),
+        Err(failed) if failed.undone => Err(failed.into_error()),
+        Err(failed) => Err(MigrationError::ResetIncomplete {
+            backup: backup.to_owned(),
+            staging: Some(staging.to_owned()),
+            source: Some(Box::new(failed.into_error())),
+        }),
     }
-    Ok(())
 }
 
 /// Fails while a reset of `dir` waits for its migration to be applied: that migration is not in
@@ -353,7 +336,8 @@ pub(crate) async fn replace_history(
 /// # Errors
 ///
 /// [`MigrationError::ResetIncomplete`] when an earlier reset's backup is still there, or when
-/// the swap could not be undone; [`MigrationError::HistoryLocked`] or
+/// the swap could not be undone; [`MigrationError::ResetPending`] while a reset staged from
+/// another directory waits, before anything changes; [`MigrationError::HistoryLocked`] or
 /// [`MigrationError::HistoryChanged`] when the lock cannot be taken; otherwise the failure of
 /// marking the database, of creating a directory (a staging directory another reset holds,
 /// say), or of writing or moving a file.
@@ -428,7 +412,8 @@ fn stage_files(
 }
 
 /// Settles a `reset --run` whose replacement failed with `error`, by reading the history again:
-/// unchanged, the replaced files are restored and `error` returned; holding the reset's
+/// unchanged, the reset stops waiting, the replaced files are restored and `error` returned;
+/// holding the reset's
 /// migration alone, it committed after all, so the backup goes; anything else keeps the backup.
 ///
 /// # Errors
@@ -452,6 +437,17 @@ pub(crate) async fn settle_failed_reset(
     };
     match HistoryReading::read(db).await {
         Ok(reading) if record.matches_old(&reading) => {
+            // The reset stops waiting before its files go back, so a failure here keeps the
+            // backup and the reset can still be finished.
+            let cleared = run_transaction(
+                db,
+                Migration::clear_pending_reset_raw(&record.token).to_string(),
+            )
+            .await;
+            if let Err(clear_error) = cleared {
+                log::error!("{error}");
+                return Err(incomplete(clear_error));
+            }
             match restore(dir, &backup, &record) {
                 Ok(()) => Err(error),
                 // What is left to do is recover the files, so the restore's failure is the cause;
