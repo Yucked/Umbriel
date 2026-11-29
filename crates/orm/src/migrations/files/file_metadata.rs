@@ -1,3 +1,10 @@
+use std::{
+    fs,
+    io::{self, Write},
+    path::Path,
+};
+
+use super::directory_lock::{FailedMove, move_all, sibling};
 use crate::migrations::*;
 use chrono::Utc;
 
@@ -129,18 +136,119 @@ impl MigrationFile {
         Ok(migration_file)
     }
 
-    /// Writes the migration's files to the migration directory.
+    /// Writes the migration's files to the migration directory, creating it if needed: both of
+    /// a two-way migration or neither. Each file is written in full into `<dir>.writing` beside
+    /// the directory, then moved in, so the directory never holds a partly written file or one
+    /// half of a pair. No existing file is overwritten.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::Io`] when a file of the same name exists, or a file cannot be written
+    /// or moved. A failed move puts the file moved before it back; only when that fails too is
+    /// one half left in the directory, which the error then says.
     pub fn create_file(&self, file_manager: &MigrationConfig) -> MigrationResult<()> {
-        match self {
-            Self::OneWay(m) => m.name().create_file(m.content(), file_manager)?,
-            Self::TwoWay(m) => {
-                m.down.name.create_file(&m.down.content, file_manager)?;
-                m.up.name.create_file(&m.up.content, file_manager)?;
-            }
-        };
-
-        Ok(())
+        self.create_file_with(file_manager, |from, to| fs::rename(from, to))
     }
+
+    /// [`create_file`](Self::create_file), moving the written files with `rename`. A test seam,
+    /// so a test can fail a move.
+    #[cfg(feature = "test-support")]
+    #[doc(hidden)]
+    pub fn create_file_moving(
+        &self,
+        file_manager: &MigrationConfig,
+        rename: impl FnMut(&Path, &Path) -> io::Result<()>,
+    ) -> MigrationResult<()> {
+        self.create_file_with(file_manager, rename)
+    }
+
+    fn create_file_with(
+        &self,
+        file_manager: &MigrationConfig,
+        rename: impl FnMut(&Path, &Path) -> io::Result<()>,
+    ) -> MigrationResult<()> {
+        let dir = file_manager.resolve_migration_directory(true)?;
+        let staging = sibling(&dir, "writing");
+        fs::create_dir_all(&staging).map_err(|source| MigrationError::Io {
+            action: "creating the directory new migration files are written in",
+            path: staging.clone(),
+            source,
+        })?;
+        let files = match self {
+            Self::OneWay(m) => vec![(m.name(), m.content())],
+            Self::TwoWay(m) => vec![(&m.down.name, &m.down.content), (&m.up.name, &m.up.content)],
+        };
+        let staged = files
+            .iter()
+            .map(|(name, _)| staging.join(name.to_string()))
+            .collect::<Vec<_>>();
+        let written = files
+            .iter()
+            .zip(&staged)
+            .map(|((name, content), staged)| {
+                let target = dir.join(name.to_string());
+                if fs::exists(&target).map_err(|source| MigrationError::Io {
+                    action: "checking the migration file",
+                    path: target.clone(),
+                    source,
+                })? {
+                    return Err(MigrationError::Io {
+                        action: "creating the migration file",
+                        path: target,
+                        source: io::Error::from(io::ErrorKind::AlreadyExists),
+                    });
+                }
+                write_new(staged, content)?;
+                Ok((staged.clone(), target))
+            })
+            .collect::<MigrationResult<Vec<_>>>();
+        let moved =
+            written.and_then(|moves| move_all(&moves, rename).map_err(FailedMove::into_error));
+        // What is left in the staging is this write's own and never reached the directory.
+        let cleaned = staged
+            .iter()
+            .try_for_each(|path| match fs::remove_file(path) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(MigrationError::Io {
+                    action: "removing the written migration file",
+                    path: path.clone(),
+                    source: error,
+                }),
+                _ => Ok(()),
+            });
+        // Another write's leftovers keep the directory; they are not this write's to remove.
+        let removed = match fs::remove_dir(&staging) {
+            Err(error)
+                if !matches!(
+                    error.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::DirectoryNotEmpty
+                ) =>
+            {
+                Err(MigrationError::Io {
+                    action: "removing the directory new migration files are written in",
+                    path: staging,
+                    source: error,
+                })
+            }
+            _ => Ok(()),
+        };
+        // Every clean-up runs before any failure is returned, the write's own first.
+        moved?;
+        cleaned?;
+        removed
+    }
+}
+
+/// Creates `path` with `content`, refusing an existing file.
+fn write_new(path: &Path, content: &FileContent) -> MigrationResult<()> {
+    let io_error = |action, source| MigrationError::Io {
+        action,
+        path: path.to_owned(),
+        source,
+    };
+    let mut file = fs::File::create_new(path)
+        .map_err(|source| io_error("writing the migration file", source))?;
+    file.write_all(content.as_bytes())
+        .map_err(|source| io_error("writing the migration file", source))
 }
 
 impl MigrationFile {
