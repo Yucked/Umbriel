@@ -50,7 +50,9 @@ impl Reset {
     }
 
     /// The directory a reset of the migration directory `dir` keeps the replaced migration
-    /// files in, beside `dir`, until its migration is applied.
+    /// files in, beside `dir`, until its migration is applied. A reset resolves its directory to
+    /// the canonical path first, so for a `dir` reached through a symbolic link this names the
+    /// backup beside the link, not the one the reset uses.
     pub fn backup_dir(dir: &Path) -> PathBuf {
         replacement::reset_backup_dir(dir)
     }
@@ -78,8 +80,13 @@ impl Reset {
     /// keeps its definitions and its old history, and a failed `--run` then restores the
     /// replaced files from the backup.
     ///
+    /// The migration directory's lock is held from before the files to replace are listed until
+    /// the reset ends, so no command on another database sharing the directory changes its
+    /// files in between.
+    ///
     /// # Errors
     ///
+    /// [`MigrationError::DirectoryLocked`] while another command holds the directory;
     /// [`MigrationError::Declined`]; [`MigrationError::ResetIncomplete`] when an earlier reset is
     /// unfinished or this one cannot settle its files; the failure of connecting, generating,
     /// writing or moving the files, or applying the migration.
@@ -95,6 +102,7 @@ impl Reset {
             MigrationFlag::OneWay
         });
         let dir = file_manager.get_migration_dir_create_if_none()?;
+        let _directory = file_manager.lock_directory()?;
         let replaced = migration_filenames_in(&dir)?
             .iter()
             .map(ToString::to_string)
