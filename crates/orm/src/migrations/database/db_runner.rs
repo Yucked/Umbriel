@@ -6,6 +6,8 @@ use crate::{statements::*, *};
 use surrealdb::{Connection, Surreal, engine::any::Any, types::RecordId};
 
 use super::migration_model::HistoryReading;
+#[cfg(any(feature = "cli", feature = "test-support"))]
+use crate::migrations::files::directory_lock::{FailedMove, move_all, sibling};
 use crate::migrations::*;
 
 /// Runs `queries` as one transaction, unless there is nothing to run.
@@ -49,6 +51,21 @@ pub async fn apply_after_reading(
     MigrationRunner::run_up_pending_migrations(db, pending, reading, false).await
 }
 
+/// The warnings a lax rollback planned as `options` says logs, such as an edited file's
+/// [`MigrationError::ChecksumMismatch`], without rolling anything back. A test seam, re-exported
+/// from `test_support`.
+#[cfg(feature = "test-support")]
+#[doc(hidden)]
+pub async fn rollback_warnings(
+    db: &Surreal<impl Connection>,
+    mig_config: &MigrationConfig,
+    options: RollbackOptions,
+) -> MigrationResult<Vec<MigrationError>> {
+    Ok(MigrationRunner::plan_rollback(db, mig_config, options)
+        .await?
+        .warnings)
+}
+
 /// Takes the history's lock for `holder`, as a prune does before it deletes files. A test seam,
 /// re-exported from `test_support`.
 #[cfg(feature = "test-support")]
@@ -71,23 +88,85 @@ pub async fn prune_confirmed(
     selection: &[MigrationFilename],
 ) -> MigrationResult<()> {
     let dir = mig_config.get_migration_dir()?;
+    // One deletion per migration, which takes both files of a two-way one together.
+    let migrations = selection
+        .iter()
+        .map(|name| (name.to_up(), name))
+        .collect::<BTreeMap<_, _>>();
     MigrationRunner::with_lock(db, reading, "prune", |_| async {
-        for name in selection {
-            delete_file(&dir.join(name.to_string()))?;
-        }
-        Ok(())
+        migrations
+            .values()
+            .try_for_each(|name| delete_migration(&dir, name))
     })
     .await
 }
 
-/// Deletes a migration file.
+/// Deletes the files of the migration `name` from `dir`: both of a two-way migration, skipping
+/// one already missing, as a lax directory may lack it. They are first moved together into
+/// `<dir>.deleting` beside the directory, and a failed move puts the moved one back, so the
+/// directory never keeps one half of a pair. A file whose removal from there fails stays
+/// there, out of the directory, named by the error.
+///
+/// # Errors
+///
+/// [`MigrationError::Io`] for a failed check, move or removal.
 #[cfg(any(feature = "cli", feature = "test-support"))]
-pub(crate) fn delete_file(path: &Path) -> MigrationResult<()> {
-    log::info!("Deleting file: {}", path.display());
-    std::fs::remove_file(path).map_err(|source| MigrationError::Io {
-        action: "deleting the migration file",
-        path: path.to_owned(),
-        source,
+pub(crate) fn delete_migration(dir: &Path, name: &MigrationFilename) -> MigrationResult<()> {
+    delete_migration_with(dir, name, |from, to| std::fs::rename(from, to))
+}
+
+/// [`delete_migration`] moving the files with `rename`. A test seam, re-exported from
+/// `test_support`, so a test can fail a move.
+#[cfg(feature = "test-support")]
+#[doc(hidden)]
+pub fn delete_migration_moving(
+    dir: &Path,
+    name: &MigrationFilename,
+    rename: impl FnMut(&Path, &Path) -> std::io::Result<()>,
+) -> MigrationResult<()> {
+    delete_migration_with(dir, name, rename)
+}
+
+#[cfg(any(feature = "cli", feature = "test-support"))]
+fn delete_migration_with(
+    dir: &Path,
+    name: &MigrationFilename,
+    rename: impl FnMut(&Path, &Path) -> std::io::Result<()>,
+) -> MigrationResult<()> {
+    let io_error = |action, path: &Path| {
+        let path = path.to_owned();
+        move |source| MigrationError::Io {
+            action,
+            path,
+            source,
+        }
+    };
+    let trash = sibling(dir, "deleting");
+    let halves = if name.is_unidirectional() {
+        vec![name.clone()]
+    } else {
+        vec![name.to_up(), name.to_down()]
+    };
+    let mut moves = Vec::with_capacity(halves.len());
+    for half in halves {
+        let path = dir.join(half.to_string());
+        if std::fs::exists(&path).map_err(io_error("checking the migration file", &path))? {
+            moves.push((path, trash.join(half.to_string())));
+        }
+    }
+    if moves.is_empty() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(&trash).map_err(io_error(
+        "creating the directory deleted migration files pass through",
+        &trash,
+    ))?;
+    for (path, _) in &moves {
+        log::info!("Deleting file: {}", path.display());
+    }
+    move_all(&moves, rename).map_err(FailedMove::into_error)?;
+    moves.iter().try_for_each(|(_, moved)| {
+        std::fs::remove_file(moved).map_err(io_error("deleting the migration file", moved))
     })
 }
 
@@ -168,6 +247,15 @@ pub(crate) struct RollbackPlan {
     entries: Vec<RollbackEntry>,
     /// In lax mode, the first entry without a down file, where the rollback stops.
     stop: Option<usize>,
+    /// In lax mode, the checks the files failed, each logged as a warning when planned.
+    #[cfg_attr(
+        not(feature = "test-support"),
+        expect(
+            dead_code,
+            reason = "only the tests read the warnings back; they are logged"
+        )
+    )]
+    warnings: Vec<MigrationError>,
 }
 
 impl RollbackPlan {
@@ -346,7 +434,9 @@ impl MigrationRunner {
     ///
     /// Strict mode checks every selected migration's files before changing anything. Lax mode
     /// rolls back the newest migrations that have down files and stops at the first that
-    /// doesn't, since an older migration a newer one depends on must stay applied.
+    /// doesn't, since an older migration a newer one depends on must stay applied. The migration
+    /// directory's lock is held throughout, so it fails with [`MigrationError::DirectoryLocked`]
+    /// while another operation holds it.
     ///
     /// # Errors
     ///
@@ -357,6 +447,9 @@ impl MigrationRunner {
         fm: &MigrationConfig,
         rollback_options: RollbackOptions,
     ) -> MigrationResult<()> {
+        // From reading the down files until the last one is applied, so none is replaced or
+        // deleted in between.
+        let _directory = fm.lock_directory()?;
         let plan = Self::plan_rollback(db, fm, rollback_options).await?;
         let revision = plan.reading.revision;
         Self::execute_rollback(db, &plan, None, revision, |_| Ok(())).await
@@ -406,26 +499,45 @@ impl MigrationRunner {
             exists.then(|| FileContent::from_file(path)).transpose()
         };
 
+        // An edited file fails a strict rollback before any change; a lax one rolls back with
+        // it, warning (D3).
+        let mut warnings = Vec::new();
+        let mut checked = |result: MigrationResult<()>| match (mode, result) {
+            (_, Ok(())) => Ok(()),
+            (Mode::Strict, Err(error)) => Err(error),
+            (Mode::Lax, Err(error)) => {
+                log::warn!("{error}");
+                warnings.push(error);
+                Ok(())
+            }
+        };
         let mut entries = Vec::with_capacity(selected.len());
         for (name, migration) in selected {
             let down = read_if_exists(&name.to_down())?;
+            let up = read_if_exists(name)?;
             if mode == Mode::Strict {
-                let Some(down) = &down else {
+                if down.is_none() {
                     return Err(MigrationError::AppliedFileMissing {
                         name: name.to_down(),
                     });
-                };
-                let Some(up) = read_if_exists(name)? else {
+                }
+                if up.is_none() {
                     return Err(MigrationError::AppliedFileMissing { name: name.clone() });
-                };
-                migration.checksum_up.verify(name, &up)?;
-                migration
-                    .checksum_down
-                    .as_ref()
-                    .ok_or_else(|| MigrationError::NoChecksumInDb {
-                        migration_name: migration.name.clone(),
-                    })?
-                    .verify(&name.to_down(), down)?;
+                }
+            }
+            if let Some(up) = &up {
+                checked(migration.checksum_up.verify(name, up))?;
+            }
+            if let Some(down) = &down {
+                checked(
+                    migration
+                        .checksum_down
+                        .as_ref()
+                        .ok_or_else(|| MigrationError::NoChecksumInDb {
+                            migration_name: migration.name.clone(),
+                        })
+                        .and_then(|checksum| checksum.verify(&name.to_down(), down)),
+                )?;
             }
             entries.push(RollbackEntry {
                 name: name.clone(),
@@ -438,6 +550,7 @@ impl MigrationRunner {
             reading,
             entries,
             stop,
+            warnings,
         })
     }
 
@@ -542,6 +655,9 @@ impl MigrationRunner {
     /// releases it afterwards, whether `work` succeeded or not. `work` gets the holder's name,
     /// `kind` followed by a unique suffix; its transactions pass the lock's check with it, and
     /// start at the revision after `reading`'s.
+    ///
+    /// Taking the lock moves the revision, which a reset staged against this database and still
+    /// waiting for its migration must find unchanged, so the lock is refused while one is.
     #[cfg(any(feature = "cli", feature = "test-support"))]
     pub(crate) async fn with_lock<T, F: Future<Output = MigrationResult<T>>>(
         db: &Surreal<impl Connection>,
@@ -549,6 +665,9 @@ impl MigrationRunner {
         kind: &str,
         work: impl FnOnce(String) -> F,
     ) -> MigrationResult<T> {
+        if reading.reset_pending {
+            return Err(MigrationError::ResetPending);
+        }
         let holder = format!("{kind}-{}", uuid::Uuid::new_v4().simple());
         Self::take_lock(db, reading, &holder).await?;
         let outcome = work(holder.clone()).await;
