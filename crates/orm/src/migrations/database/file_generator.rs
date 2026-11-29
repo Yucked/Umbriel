@@ -8,7 +8,7 @@ use crate::{
 };
 
 use super::db_runner::run_transaction;
-use crate::migrations::{resources::SchemaDiff, *};
+use crate::migrations::{files::directory_lock::DirectoryLock, resources::SchemaDiff, *};
 
 /// The prefix of every comparison database's name, and of the generator's user in it, so the
 /// leftovers of an interrupted generation can be found.
@@ -349,8 +349,35 @@ impl<C: Connection> MigratorDatabase<C> {
     /// [`MigrationError::AppliedFileMissing`] and [`MigrationError::OutOfOrder`]), and any error
     /// of creating the comparison databases, replaying the directory, applying the codebase's
     /// definitions, planning or writing the migration, or
-    /// [`MigrationError::ComparisonNotRemoved`].
+    /// [`MigrationError::ComparisonNotRemoved`]; and [`MigrationError::DirectoryLocked`] while
+    /// another operation holds the directory, whose lock is held from reading the files until
+    /// the migration is written, so it is never generated from files replaced meanwhile.
     pub async fn generate_migrations(
+        comparison: &Comparison<C>,
+        history: &Surreal<C>,
+        migration_basename: &Basename,
+        file_manager: &MigrationConfig,
+        codebase_resources: impl DbResources,
+        prompter: impl Prompter,
+    ) -> MigrationResult<()> {
+        file_manager.get_migration_dir_create_if_none()?;
+        let directory = file_manager.lock_directory()?;
+        Self::generate_migrations_locked(
+            &directory,
+            comparison,
+            history,
+            migration_basename,
+            file_manager,
+            codebase_resources,
+            prompter,
+        )
+        .await
+    }
+
+    /// [`generate_migrations`](Self::generate_migrations) under `directory`, a lock its caller
+    /// holds on the migration directory.
+    pub(crate) async fn generate_migrations_locked(
+        _directory: &DirectoryLock,
         comparison: &Comparison<C>,
         history: &Surreal<C>,
         migration_basename: &Basename,
