@@ -16,6 +16,43 @@ fn generate(name: &'static str, run: bool) -> Generate {
     Generate::new(name.into(), run)
 }
 
+/// Generation reads the directory's files and writes a migration from them, so it refuses while
+/// another command, such as a reset swapping those files, holds the directory.
+#[tokio::test]
+async fn generate_refuses_a_directory_another_command_holds() {
+    use umbriel::test_support::DirectoryLock;
+
+    let project = Project::new(MigrationFlag::TwoWay, Mode::Strict).await;
+    project
+        .run(init(&project, true), Resources, allow_empty())
+        .await;
+    let files = migration_files(&project.dir);
+    let held = DirectoryLock::acquire(&std::fs::canonicalize(&project.dir).expect("resolved"))
+        .expect("the directory is free");
+
+    let error = project
+        .try_run(
+            generate("migration gen 1", false),
+            ResourcesV3,
+            allow_empty(),
+        )
+        .await
+        .expect_err("the directory is held");
+    assert!(
+        matches!(&error, MigrationError::DirectoryLocked { .. }),
+        "{error:?}"
+    );
+    assert_eq!(migration_files(&project.dir), files, "nothing is written");
+    drop(held);
+    project
+        .run(
+            generate("migration gen 1", false),
+            ResourcesV3,
+            allow_empty(),
+        )
+        .await;
+}
+
 #[tokio::test]
 async fn generate_before_init_is_refused() {
     let project = Project::new(MigrationFlag::OneWay, Mode::Strict).await;
