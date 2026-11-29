@@ -319,6 +319,22 @@ mod prune {
         assert!(declining.confirmations().is_empty(), "nothing is asked");
     }
 
+    /// Lax mode lets an applied up file be gone. Once the reversal commits, the down file left
+    /// is deleted alone, so the rollback ends without an error and with no half left behind.
+    #[tokio::test]
+    async fn a_missing_up_file_still_lets_the_down_file_be_pruned() {
+        let project = applied(Mode::Lax).await;
+        let up = project
+            .dir
+            .join(project.filename_at(12).to_up().to_string());
+        std::fs::remove_file(&up).expect("removed");
+
+        project
+            .run(previous(true).yes(), Resources, allow_empty())
+            .await;
+        project.assert_state(first(11), first(11)).await;
+    }
+
     /// Each migration's files are deleted only after its reversal commits: when the second
     /// reversal fails, the first one's files are gone and the failing one's stay.
     #[tokio::test]
