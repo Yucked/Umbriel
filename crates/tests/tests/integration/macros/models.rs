@@ -1061,7 +1061,8 @@ mod unverified {
     }
 
     /// Regression (UMB-014): a SCHEMAFULL table refused a nested object's fields ("no such field
-    /// exists"). The object is `FLEXIBLE` there and keeps them through a round trip.
+    /// exists"). The object's fields now have definitions under its path, and keep their values
+    /// through a round trip.
     #[model(node, table = "armoury")]
     #[orm(schemafull)]
     #[surreal(rename_all = "camelCase")]
@@ -1122,6 +1123,43 @@ mod unverified {
         ] {
             assert!(fields.contains(definition), "{definition} in:\n{fields}");
         }
+    }
+
+    /// An object whose field was renamed, for the rename test below.
+    #[model(object)]
+    #[derive(Debug, Clone)]
+    pub struct Badge {
+        #[orm(old_name = "name")]
+        pub label: String,
+    }
+
+    /// A top-level field with the embedded field's old name, which the rename must not match.
+    #[model(node, table = "member")]
+    #[orm(schemafull)]
+    #[derive(Debug, Clone)]
+    pub struct Member {
+        pub id: RecordId<Self>,
+        pub name: String,
+        #[orm(nest_object = "Badge")]
+        pub badge: Badge,
+    }
+
+    /// A rename inside an embedded object names its old field under the same path as the new
+    /// one, so the planner moves `badge.name`, never the top-level `name`.
+    #[test]
+    fn a_nested_rename_keeps_its_old_name_under_the_embedding_field() {
+        use umbriel::{Model, Render};
+
+        let path = |name: &str| umbriel::Field::new("badge").with_field(name).to_debug_sql();
+        let fields = Member::get_field_meta();
+        let label = fields
+            .iter()
+            .find(|field| field.name.to_debug_sql() == path("label"))
+            .expect("badge.label has metadata");
+        assert_eq!(
+            label.old_name.as_ref().map(Render::to_debug_sql),
+            Some(path("name"))
+        );
     }
 
     /// Under an optional embedded object, every nested field is optional: SurrealDB checks a
