@@ -43,6 +43,18 @@ mod up {
         assert_eq!(tables(&db).await, ["first", "migration", "second", "third"]);
     }
 
+    /// A copy of `dir` in a directory of its own, as another deployment of the same migrations
+    /// has. The directory lock is per directory, so runners on the two race in the database only.
+    fn copy_of(dir: &Path) -> (tempfile::TempDir, std::path::PathBuf) {
+        let (temp, copy) = migration_dir();
+        fs::create_dir_all(&copy).expect("the copy is created");
+        for entry in fs::read_dir(dir).expect("the directory is read") {
+            let entry = entry.expect("an entry");
+            fs::copy(entry.path(), copy.join(entry.file_name())).expect("copied");
+        }
+        (temp, copy)
+    }
+
     /// One runner's attempt to apply the pending migrations in `dir` to `db`.
     async fn run_once(dir: &Path, db: &Surreal<Any>) -> MigrationResult<()> {
         config(dir)
@@ -135,6 +147,32 @@ mod up {
         assert!(kept, "the file write is not rolled back");
     }
 
+    /// The library holds the directory's lock from reading the files until they apply, so `up`
+    /// refuses a directory another operation holds, and applies once it is free.
+    #[tokio::test]
+    async fn up_refuses_a_directory_another_operation_holds() {
+        use umbriel::test_support::DirectoryLock;
+
+        let (_temp, dir) = migration_dir();
+        let (db, _guard) = db().await;
+        let first = write_numbered(&dir, 1, "DEFINE TABLE first;", "REMOVE TABLE first;");
+        let held = DirectoryLock::acquire(&fs::canonicalize(&dir).expect("resolved"))
+            .expect("the directory is free");
+        let error = run_once(&dir, &db)
+            .await
+            .expect_err("the directory is held");
+        assert!(
+            matches!(&error, MigrationError::DirectoryLocked { .. }),
+            "{error:?}"
+        );
+        drop(held);
+
+        run_once(&dir, &db)
+            .await
+            .expect("applies once the directory is free");
+        assert_eq!(applied(&db).await, [first]);
+    }
+
     #[tokio::test]
     async fn racing_runners_leave_a_consistent_history() {
         let (_temp, dir) = migration_dir();
@@ -149,8 +187,10 @@ mod up {
         );
 
         // Whether the two runs overlap depends on scheduling; the stale-runner test above pins
-        // the refusal deterministically. Either way, the history and data end consistent.
-        let (left, right) = tokio::join!(run_once(&dir, &db), run_once(&dir, &db));
+        // the refusal deterministically. Either way, the history and data end consistent. The
+        // second runs from a copy, since runs on one directory wait for each other's lock.
+        let (_copy_temp, copy) = copy_of(&dir);
+        let (left, right) = tokio::join!(run_once(&dir, &db), run_once(&copy, &db));
         assert!(left.is_ok() || right.is_ok(), "{left:?}\n{right:?}");
         assert_eq!(applied(&db).await, [first.clone(), second.clone()]);
         let written: i64 = umbriel_tests::read(&db, "RETURN count(SELECT * FROM second);").await;
@@ -385,19 +425,18 @@ mod up {
         let other = umbriel_tests::connect(umbriel_tests::Endpoint::Main).await;
         other.use_ns(guard.namespace()).await.expect("selected");
         other.use_db(guard.database()).await.expect("selected");
+        // The rollback runs from a copy, since runs on one directory wait for each other's lock.
+        let (_copy_temp, copy) = copy_of(&dir);
         let (up, down) = tokio::join!(run_once(&dir, &db), async {
             tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-            config(&dir)
+            config(&copy)
                 .two_way()
                 .run_down_migrations(&other, RollbackOptions::default())
                 .await
         });
 
         down.expect("the rollback commits first");
-        assert!(
-            matches!(&up, Err(MigrationError::HistoryChanged)),
-            "{up:?}"
-        );
+        assert!(matches!(&up, Err(MigrationError::HistoryChanged)), "{up:?}");
         assert_eq!(applied(&db).await, [first]);
         assert_eq!(tables(&db).await, ["first", "migration"]);
     }
@@ -518,6 +557,51 @@ mod down {
         assert_eq!(tables(&db).await, ["first", "migration", "second"]);
     }
 
+    /// D3: an applied down file edited since: strict rollback refuses before any change, and lax
+    /// rollback reverses it with the checksum mismatch as a warning.
+    #[tokio::test]
+    async fn an_edited_down_file_fails_strict_rollback_and_warns_in_lax() {
+        use umbriel::test_support::rollback_warnings;
+
+        let (_temp, dir) = migration_dir();
+        let (db, _guard) = db().await;
+        let first = write_numbered(&dir, 1, "DEFINE TABLE first;", "REMOVE TABLE first;");
+        apply_up(&dir, &db).await;
+        write_numbered(
+            &dir,
+            1,
+            "DEFINE TABLE first;",
+            "REMOVE TABLE IF EXISTS first;",
+        );
+
+        let error = down_in(&dir, &db, 1, Mode::Strict)
+            .await
+            .expect_err("strict refuses the edited file");
+        assert!(
+            matches!(&error, MigrationError::ChecksumMismatch { .. }),
+            "{error:?}"
+        );
+        assert_eq!(applied(&db).await, [first]);
+
+        let lax = RollbackOptions::default()
+            .strategy(RollbackStrategy::Number(1))
+            .mode(Mode::Lax);
+        let warnings = rollback_warnings(&db, &config(&dir), lax)
+            .await
+            .expect("planned");
+        assert!(
+            matches!(
+                warnings.as_slice(),
+                [MigrationError::ChecksumMismatch { .. }]
+            ),
+            "{warnings:?}"
+        );
+        down_in(&dir, &db, 1, Mode::Lax)
+            .await
+            .expect("lax rolls back with the edited file");
+        assert!(applied(&db).await.is_empty());
+    }
+
     /// Regression (UMB-009): rollback paired files with the history by position. With the middle
     /// migration's down file missing, strict rollback checks every selected migration before
     /// changing anything; lax rollback reverses only the newest run it can and stops, so the
@@ -563,7 +647,32 @@ mod down {
 mod prune {
     use super::*;
     use pretty_assertions::assert_eq;
-    use umbriel::test_support::{prune_confirmed, read_history};
+    use umbriel::test_support::{delete_migration_moving, prune_confirmed, read_history};
+
+    /// A two-way migration's files leave together: when the second move fails, the first is put
+    /// back, so the directory keeps both halves, and deleting again removes both.
+    #[test]
+    fn a_pair_is_deleted_whole_or_not_at_all() {
+        let (_temp, dir) = migration_dir();
+        let up = write_numbered(&dir, 1, "DEFINE TABLE first;", "REMOVE TABLE first;");
+        let name: MigrationFilename = up.parse().expect("a migration file name");
+        let files = migration_files(&dir);
+        let mut moves = 0;
+        let error = delete_migration_moving(&dir, &name, |from, to| {
+            moves += 1;
+            if moves == 2 {
+                return Err(std::io::Error::other("the second move fails"));
+            }
+            fs::rename(from, to)
+        })
+        .expect_err("the second move fails");
+        assert!(matches!(error, MigrationError::Io { .. }), "{error:?}");
+        assert_eq!(migration_files(&dir), files, "both halves stay");
+
+        delete_migration_moving(&dir, &name, |from, to| fs::rename(from, to))
+            .expect("deleting again removes both");
+        assert!(migration_files(&dir).is_empty());
+    }
 
     /// A prune deletes the files it listed only if the history is still the one it read when the
     /// user confirmed: here another runner applied one of them in between, so nothing is deleted.
