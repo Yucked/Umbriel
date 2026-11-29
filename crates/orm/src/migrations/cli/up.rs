@@ -1,4 +1,4 @@
-use crate::migrations::{database::replacement, *};
+use crate::migrations::{database::replacement, files::directory_lock::DirectoryLock, *};
 
 use clap::Args;
 
@@ -92,15 +92,32 @@ impl Up {
     /// Applies pending migrations, each in its own transaction: when one fails, those before it
     /// stay applied (see [`MigrationRunner`]). With `--replace-history`, a reset's migration is
     /// applied first, only onto the history the reset read, and the reset's backup is removed.
+    /// The migration directory's lock is held throughout, so no command, on this database or
+    /// another sharing the directory, deletes or replaces a file before it applies.
     ///
     /// # Errors
     ///
-    /// The failure of connecting, detecting the migration type (such as
-    /// [`MigrationError::MigrationDirectoryDoesNotExist`] before `init`), replacing the history
-    /// ([`MigrationError::NoPendingReset`], [`MigrationError::ResetIncomplete`]), or applying
-    /// (such as [`MigrationError::MigrationNotFoundFromPendingMigrations`] for a `--till`
-    /// target that is not pending).
+    /// The failure of connecting, of finding the directory (such as
+    /// [`MigrationError::MigrationDirectoryDoesNotExist`] before `init`),
+    /// [`MigrationError::DirectoryLocked`] while another command holds it, detecting the
+    /// migration type, replacing the history ([`MigrationError::NoPendingReset`],
+    /// [`MigrationError::ResetIncomplete`]), or applying (such as
+    /// [`MigrationError::MigrationNotFoundFromPendingMigrations`] for a `--till` target that is
+    /// not pending).
     pub async fn run(&self, cli: &mut Migrator) -> MigrationResult<()> {
+        // Connecting first, so missing credentials fail before the directory is looked at.
+        cli.setup_db().await?;
+        let directory = cli.file_manager().lock_directory()?;
+        self.run_locked(cli, &directory).await
+    }
+
+    /// [`run`](Self::run) under `directory`, a lock its caller holds on the migration directory,
+    /// as `init --run` and `generate --run` do from writing the migration until it is applied.
+    pub(crate) async fn run_locked(
+        &self,
+        cli: &mut Migrator,
+        directory: &DirectoryLock,
+    ) -> MigrationResult<()> {
         cli.setup_db().await?;
         let file_manager = cli.file_manager();
         let update_strategy = self.update_strategy();
@@ -114,14 +131,14 @@ impl Up {
                 log::info!("Running two way migrations");
                 file_manager
                     .two_way()
-                    .run_up_pending_migrations(db, update_strategy)
+                    .run_up_pending_migrations_locked(directory, db, update_strategy)
                     .await?;
             }
             MigrationFlag::OneWay => {
                 log::info!("Running one way migrations");
                 file_manager
                     .one_way()
-                    .run_pending_migrations(db, update_strategy)
+                    .run_pending_migrations_locked(directory, db, update_strategy)
                     .await?;
             }
         }
