@@ -283,11 +283,15 @@ pub mod test_support {
     #[cfg(feature = "migrations")]
     pub use crate::migrations::{
         database::{
-            db_runner::{apply_after_reading, lock_history, prune_confirmed, read_history},
+            db_runner::{
+                apply_after_reading, delete_migration_moving, lock_history, prune_confirmed,
+                read_history, rollback_warnings,
+            },
             file_generator::{generate_from_schemas, init_comparison_with, remove_comparison},
             migration_model::{HistoryReading, history_or_empty},
             replacement::swap_migration_files,
         },
+        files::directory_lock::DirectoryLock,
         resources::bucket_backend::credential_in_backend,
         schema::{add_table_info, database_schema, field_definition},
     };
