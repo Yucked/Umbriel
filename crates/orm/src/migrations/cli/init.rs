@@ -36,41 +36,50 @@ impl Init {
     }
 
     /// Generates the first migration from the codebase's resources, and applies it if asked.
+    /// The migration directory's lock is held from checking that it is empty until the
+    /// migration is written and, with `run`, applied, so no other command writes or deletes a
+    /// file in between.
     ///
     /// # Errors
     ///
-    /// [`MigrationError::AlreadyInitialized`] when the directory holds migrations, or the
-    /// failure of reading the directory, generating or applying.
+    /// [`MigrationError::DirectoryLocked`] while another command holds the directory,
+    /// [`MigrationError::AlreadyInitialized`] when it holds migrations, or the failure of
+    /// reading the directory, generating or applying.
     pub async fn run(
         &self,
         cli: &mut Migrator,
         codebase_resources: impl DbResources,
         prompter: impl Prompter,
     ) -> MigrationResult<()> {
-        let file_manager = cli.file_manager();
-        if !file_manager.get_migrations_filenames(true)?.is_empty() {
+        let flag = if self.reversible {
+            MigrationFlag::TwoWay
+        } else {
+            MigrationFlag::OneWay
+        };
+        let file_manager = cli.file_manager().set_flag(flag);
+        file_manager.get_migration_dir_create_if_none()?;
+        let directory = file_manager.lock_directory()?;
+        if !file_manager.get_migrations_filenames(false)?.is_empty() {
             return Err(MigrationError::AlreadyInitialized);
         }
 
         let comparison = cli.comparison().await?;
         cli.setup_db().await?;
         let history = cli.db()?;
-        let name = &self.name;
-        if self.reversible {
-            file_manager
-                .two_way()
-                .generate_migrations(&comparison, history, name, codebase_resources, prompter)
-                .await?;
-        } else {
-            file_manager
-                .one_way()
-                .generate_migrations(&comparison, history, name, codebase_resources, prompter)
-                .await?;
-        }
+        MigratorDatabase::generate_migrations_locked(
+            &directory,
+            &comparison,
+            history,
+            &self.name,
+            &file_manager,
+            codebase_resources,
+            prompter,
+        )
+        .await?;
 
         if self.run {
             log::info!("Running initial migrations");
-            self.up().run(cli).await?;
+            self.up().run_locked(cli, &directory).await?;
         }
 
         log::info!("Successfully initialized and generated first migration(s)");
