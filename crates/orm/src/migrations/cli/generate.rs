@@ -26,11 +26,16 @@ impl Generate {
     /// codebase's resources, after checking the directory against the history of the database
     /// `up` applies to, and applies it if asked.
     ///
+    /// The migration directory's lock is held from reading its files until the new migration is
+    /// written and, with `run`, applied, so no command, on this database or another sharing the
+    /// directory, replaces the files it is generated from or deletes it before it applies.
+    ///
     /// # Errors
     ///
-    /// The failure of connecting, detecting the migration type (such as
-    /// [`MigrationError::MigrationDirectoryDoesNotExist`] before `init`), checking the history,
-    /// generating or applying.
+    /// The failure of connecting, of finding the directory (such as
+    /// [`MigrationError::MigrationDirectoryDoesNotExist`] before `init`),
+    /// [`MigrationError::DirectoryLocked`] while another command holds it, detecting the
+    /// migration type, checking the history, generating or applying.
     pub async fn run(
         &self,
         cli: &mut Migrator,
@@ -41,25 +46,24 @@ impl Generate {
         let comparison = cli.comparison().await?;
         cli.setup_db().await?;
         let history = cli.db()?;
-        let name = &self.name;
-        match file_manager.detect_migration_type()? {
-            MigrationFlag::TwoWay => {
-                file_manager
-                    .two_way()
-                    .generate_migrations(&comparison, history, name, codebase_resources, prompter)
-                    .await?;
-            }
-            MigrationFlag::OneWay => {
-                file_manager
-                    .one_way()
-                    .generate_migrations(&comparison, history, name, codebase_resources, prompter)
-                    .await?;
-            }
-        }
+        let directory = file_manager.lock_directory()?;
+        let file_manager = file_manager
+            .clone()
+            .set_flag(file_manager.detect_migration_type()?);
+        MigratorDatabase::generate_migrations_locked(
+            &directory,
+            &comparison,
+            history,
+            &self.name,
+            &file_manager,
+            codebase_resources,
+            prompter,
+        )
+        .await?;
 
         if self.run {
             log::info!("Running generated migrations");
-            self.up().run(cli).await?;
+            self.up().run_locked(cli, &directory).await?;
         }
 
         log::info!("Migration generation done.");
