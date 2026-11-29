@@ -1,6 +1,6 @@
 use clap::Args;
 
-use crate::migrations::{database::db_runner::delete_file, *};
+use crate::migrations::{database::db_runner::delete_migration, *};
 
 /// Rollback migrations
 #[derive(Args, Debug, Clone)]
@@ -97,16 +97,21 @@ impl Down {
     /// With `--prune`, the files of the migrations to roll back are listed and confirmed with
     /// `prompter` (unless `--yes`) before anything is rolled back. The rollback then runs under
     /// the history's lock, and each migration's files are deleted once its reversal commits; a
-    /// reversal that fails keeps its files. No other file is touched.
+    /// reversal that fails keeps its files. No other file is touched; a migration whose up file
+    /// is already missing, as lax mode allows, has its down file deleted alone. The migration
+    /// directory's lock is held from before any file is read until the rollback ends, so no
+    /// command, on this database or another sharing the directory, changes its files in between.
     ///
     /// # Errors
     ///
+    /// [`MigrationError::DirectoryLocked`] while another command holds the directory,
     /// [`MigrationError::OneWayRollback`] for one-way migrations, [`MigrationError::Declined`],
     /// and the failure of connecting, detecting the migration type, rolling back
     /// (see [`MigrationRunner::rollback_migrations`]) or deleting a file.
     pub async fn run(&self, cli: &mut Migrator, prompter: impl Prompter) -> MigrationResult<()> {
         cli.setup_db().await?;
         let file_manager = cli.file_manager();
+        let _directory = file_manager.lock_directory()?;
         if file_manager.detect_migration_type()? == MigrationFlag::OneWay {
             return Err(MigrationError::OneWayRollback);
         }
@@ -136,10 +141,7 @@ impl Down {
             // Taking the lock wrote the revision after the plan's.
             let revision = plan.reading().revision + 1;
             MigrationRunner::execute_rollback(db, plan, Some(&holder), revision, |name| {
-                for file in [name.clone(), name.to_down()] {
-                    delete_file(&dir.join(file.to_string()))?;
-                }
-                Ok(())
+                delete_migration(dir, name)
             })
             .await
         })
