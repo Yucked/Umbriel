@@ -48,6 +48,9 @@ struct Revision {
     lock: Option<String>,
     /// The token of the last reset staged against this database, which its record must hold.
     reset: Option<String>,
+    /// The revision that reset was staged at, while its migration has not been applied or its
+    /// files restored: the reset is pending while the revision is still this one.
+    reset_at: Option<i64>,
 }
 
 /// One reading of the history: the applied migrations, and the revision and lock they were read
@@ -72,6 +75,16 @@ pub struct HistoryReading {
         )
     )]
     pub(crate) reset: Option<String>,
+    /// Whether that reset waits for its migration: nothing changed the revision since it was
+    /// staged. Taking the lock now would move the revision and leave the reset unable to finish.
+    #[cfg_attr(
+        not(any(feature = "cli", feature = "test-support")),
+        expect(
+            dead_code,
+            reason = "only taking the lock, a command-line operation, checks for a pending reset"
+        )
+    )]
+    pub(crate) reset_pending: bool,
 }
 
 impl HistoryReading {
@@ -108,15 +121,19 @@ impl HistoryReading {
                 Ok((name.to_up(), migration))
             })
             .collect::<MigrationResult<_>>()?;
-        let (revision, lock, reset) = revision.map_or((0, None, None), |revision| {
-            (revision.revision, revision.lock, revision.reset)
-        });
+        let (revision, lock, reset, reset_pending) =
+            revision.map_or((0, None, None, false), |revision| {
+                let pending =
+                    revision.reset.is_some() && revision.reset_at == Some(revision.revision);
+                (revision.revision, revision.lock, revision.reset, pending)
+            });
         Ok(Self {
             exists,
             applied,
             revision,
             lock,
             reset,
+            reset_pending,
         })
     }
 
@@ -346,13 +363,25 @@ impl Migration {
 
     /// The statement recording `holder`, while it holds the lock, as the last reset staged
     /// against this database: its unique name is the token the reset's record holds, so the
-    /// reset matches this database alone, not another with the same names and history.
+    /// reset matches this database alone, not another with the same names and history. It also
+    /// records the revision, so the reset is pending until something changes it.
     #[cfg(any(feature = "cli", feature = "test-support"))]
     pub(crate) fn mark_reset_raw(holder: &str) -> Raw {
         let table = Self::revision_table().to_debug_sql();
         Raw::new(format!(
-            "UPDATE {table}:current SET reset = lock WHERE lock = {};",
+            "UPDATE {table}:current SET reset = lock, reset_at = revision WHERE lock = {};",
             string_sql(holder)
+        ))
+    }
+
+    /// The statement ending the reset `token`'s pending state, once its files are restored, so
+    /// other commands may take the lock again. The token stays.
+    #[cfg(any(feature = "cli", feature = "test-support"))]
+    pub(crate) fn clear_pending_reset_raw(token: &str) -> Raw {
+        let table = Self::revision_table().to_debug_sql();
+        Raw::new(format!(
+            "UPDATE {table}:current SET reset_at = NONE WHERE reset = {};",
+            string_sql(token)
         ))
     }
 
