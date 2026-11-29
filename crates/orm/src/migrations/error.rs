@@ -298,9 +298,32 @@ pub enum MigrationError {
         source: Option<Box<MigrationError>>,
     },
 
+    /// A reset staged against this database, from this migration directory or another, still
+    /// waits for its migration. Taking the history's lock would move the revision it was staged
+    /// at, so a prune, `down --prune` and another reset are refused until it is applied with
+    /// `up --replace-history` from its directory, or until the history changes.
+    #[error(
+        "A reset of this database waits for its migration. Apply it with `up --replace-history` \
+        from the migration directory it was staged in"
+    )]
+    ResetPending,
+
     /// `up --replace-history` found no reset waiting for its migration to be applied.
     #[error("There is no reset whose migration is waiting to be applied")]
     NoPendingReset,
+
+    /// Another command holds the migration directory's lock while it selects, moves or deletes
+    /// the directory's files: a prune, a reset, `down --prune` or `up --replace-history`, for
+    /// this database or another sharing the directory. The lock ends with its holder's process.
+    #[error(
+        "The migration directory is in use by another command, which holds `{}`. Retry once it \
+        ends",
+        .path.display()
+    )]
+    DirectoryLocked {
+        /// The lock file beside the migration directory.
+        path: PathBuf,
+    },
 
     /// The user declined to confirm the change.
     #[error("Declined; nothing was changed")]
