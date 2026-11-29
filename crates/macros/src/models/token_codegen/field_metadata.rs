@@ -12,15 +12,17 @@ impl Codegen<'_> {
         let field_definition = self.field_defintion_db()?;
         let field_name_serialized = field_receiver.db_field_name(&table_derive_attrs.casing()?)?;
 
+        let VariablesModelMacro { _____placement, .. } = VariablesModelMacro::new();
+        // The old name is placed like the new one, so a rename inside an embedded object stays
+        // inside it rather than matching a top-level field of that name.
         let old_field_name = match field_receiver.old_name.as_ref() {
             Some(old_name) => {
                 let old_name = old_name.to_string();
-                quote!(::std::option::Option::Some(#crate_name::Field::new(#old_name)))
+                quote!(::std::option::Option::Some(#_____placement.field(#old_name)))
             }
             None => quote!(::std::option::Option::None),
         };
 
-        let VariablesModelMacro { _____placement, .. } = VariablesModelMacro::new();
         // An embedded object's own fields are defined under this field's path, optional when
         // the field may be `NONE` (UMB-014).
         if let RelationType::NestObject(nest_object) =
