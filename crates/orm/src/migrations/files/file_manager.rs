@@ -6,6 +6,7 @@ use std::{
 use crate::DbResources;
 use surrealdb::{Connection, Surreal, engine::any::Any};
 
+use super::directory_lock::DirectoryLock;
 use crate::migrations::*;
 
 /// Where the migration files are and how they are checked. Built with [`new`](Self::new) and
@@ -96,7 +97,12 @@ impl MigrationConfig {
         Ok(self.get_migrations_filenames(false)?.is_empty())
     }
 
-    /// The migration directory, which must exist.
+    /// The migration directory, which must exist, as its canonical path.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::MigrationDirectoryDoesNotExist`] when it doesn't exist, and the failure
+    /// of checking or resolving it.
     pub fn get_migration_dir(&self) -> MigrationResult<PathBuf> {
         self.resolve_migration_directory(false)
     }
@@ -114,13 +120,22 @@ impl MigrationConfig {
             .as_ref()
             .map_or(default_path, |fp| cargo_manifests_dir.join(Path::new(&fp)));
 
+        // Canonical, so every spelling of one directory, through a symbolic link or `..`, reaches
+        // the same lock, staging and backup beside it.
+        let canonical = |path: PathBuf| {
+            fs::canonicalize(&path).map_err(|source| MigrationError::Io {
+                action: "resolving the migration directory",
+                path,
+                source,
+            })
+        };
         let exists = fs::exists(&path).map_err(|source| MigrationError::Io {
             action: "checking the migration directory",
             path: path.clone(),
             source,
         })?;
         if exists && path.is_dir() {
-            return Ok(path);
+            return canonical(path);
         }
         if create_dir_if_not_exists {
             fs::create_dir(&path).map_err(|source| MigrationError::Io {
@@ -128,11 +143,23 @@ impl MigrationConfig {
                 path: path.clone(),
                 source,
             })?;
-            return Ok(path);
+            return canonical(path);
         }
         Err(MigrationError::MigrationDirectoryDoesNotExist(
             path.to_string_lossy().to_string(),
         ))
+    }
+
+    /// Takes the migration directory's lock, which every operation that reads the files to act
+    /// on them holds from reading them until it is done (see [`DirectoryLock`]).
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::MigrationDirectoryDoesNotExist`] without the directory,
+    /// [`MigrationError::DirectoryLocked`] while another operation holds it, and the failure of
+    /// resolving or locking it.
+    pub(crate) fn lock_directory(&self) -> MigrationResult<DirectoryLock> {
+        DirectoryLock::acquire(&self.get_migration_dir()?)
     }
 
     /// The migration directory's file names, sorted (see [`migration_filenames_in`]).
@@ -265,9 +292,28 @@ impl FileManagerUni {
     }
 
     /// Applies the directory's pending migrations to `db`, each in its own transaction (see
-    /// [`MigrationRunner`]). The migration directory must exist.
+    /// [`MigrationRunner`]). The migration directory must exist, and its lock is held until the
+    /// last migration is applied, so no other operation deletes or replaces a file meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::DirectoryLocked`] while another operation holds the directory, and the
+    /// failure of reading the files or applying them.
     pub async fn run_pending_migrations(
         &self,
+        db: &Surreal<impl Connection>,
+        update_strategy: UpdateStrategy,
+    ) -> MigrationResult<()> {
+        let directory = self.0.lock_directory()?;
+        self.run_pending_migrations_locked(&directory, db, update_strategy)
+            .await
+    }
+
+    /// [`run_pending_migrations`](Self::run_pending_migrations) under `directory`, a lock its
+    /// caller holds on the migration directory.
+    pub(crate) async fn run_pending_migrations_locked(
+        &self,
+        _directory: &DirectoryLock,
         db: &Surreal<impl Connection>,
         update_strategy: UpdateStrategy,
     ) -> MigrationResult<()> {
@@ -353,9 +399,28 @@ impl FileManagerBi {
     }
 
     /// Applies the directory's pending migrations to `db`, each in its own transaction (see
-    /// [`MigrationRunner`]). The migration directory must exist.
+    /// [`MigrationRunner`]). The migration directory must exist, and its lock is held until the
+    /// last migration is applied, so no other operation deletes or replaces a file meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::DirectoryLocked`] while another operation holds the directory, and the
+    /// failure of reading the files or applying them.
     pub async fn run_up_pending_migrations(
         &self,
+        db: &Surreal<impl Connection>,
+        update_strategy: UpdateStrategy,
+    ) -> MigrationResult<()> {
+        let directory = self.0.lock_directory()?;
+        self.run_up_pending_migrations_locked(&directory, db, update_strategy)
+            .await
+    }
+
+    /// [`run_up_pending_migrations`](Self::run_up_pending_migrations) under `directory`, a lock
+    /// its caller holds on the migration directory.
+    pub(crate) async fn run_up_pending_migrations_locked(
+        &self,
+        _directory: &DirectoryLock,
         db: &Surreal<impl Connection>,
         update_strategy: UpdateStrategy,
     ) -> MigrationResult<()> {
