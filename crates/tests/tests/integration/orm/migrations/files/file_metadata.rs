@@ -10,6 +10,48 @@ fn file(name: &str, content: &str) -> FileMetadata {
     )
 }
 
+/// A two-way migration's files arrive together: when the second move fails, the first is put
+/// back, so the directory holds neither half and nothing is left beside it.
+#[test]
+fn a_pair_is_created_whole_or_not_at_all() {
+    let temp = tempfile::tempdir().expect("a temporary directory");
+    let dir = temp.path().join("migrations");
+    let config = MigrationConfig::new().set_custom_path(&dir);
+    let migration = MigrationFile::TwoWay(
+        MigrationFileTwoWayPair::new(
+            file("20231030025711_note.up.surql", "DEFINE TABLE note;"),
+            file("20231030025711_note.down.surql", "REMOVE TABLE note;"),
+        )
+        .expect("a pair"),
+    );
+    let mut moves = 0;
+    let error = migration
+        .create_file_moving(&config, |from, to| {
+            moves += 1;
+            if moves == 2 {
+                return Err(std::io::Error::other("the second move fails"));
+            }
+            std::fs::rename(from, to)
+        })
+        .expect_err("the second move fails");
+    assert!(matches!(error, MigrationError::Io { .. }), "{error:?}");
+    let in_dir = || {
+        std::fs::read_dir(&dir)
+            .expect("the directory is read")
+            .count()
+    };
+    assert_eq!(in_dir(), 0, "neither half is in the directory");
+    assert!(
+        !dir.with_extension("writing").exists(),
+        "nothing is left beside the directory"
+    );
+
+    migration
+        .create_file(&config)
+        .expect("a later write succeeds");
+    assert_eq!(in_dir(), 2, "both halves are written");
+}
+
 #[test]
 fn a_pair_is_the_up_and_down_of_one_migration() {
     let up = || file("20231030025711_note.up.surql", "DEFINE TABLE note;");
