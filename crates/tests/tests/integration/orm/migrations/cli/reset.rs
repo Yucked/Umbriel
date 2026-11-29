@@ -193,6 +193,42 @@ async fn a_reset_without_run_keeps_its_backup_until_the_replacement() {
     assert!(!backup.exists(), "the backup is removed");
 }
 
+/// The revision and the reset's token belong to the database, not the directory: a second reset
+/// of the database from another directory, while the first waits for its migration, is refused
+/// before it changes either, so the first can still finish.
+#[tokio::test]
+async fn a_second_reset_of_the_database_waits_for_the_first() {
+    let mut project = applied_init(Mode::Strict).await;
+    project
+        .run(reset(&project, false), ResourcesV3, MockPrompter::default())
+        .await;
+    let first = project.dir.clone();
+    let elsewhere = tempfile::tempdir().expect("another directory");
+    project.dir = elsewhere.path().join("migrations");
+
+    let error = project
+        .try_run(reset(&project, false), ResourcesV3, MockPrompter::default())
+        .await
+        .expect_err("the first reset waits");
+    assert!(matches!(&error, MigrationError::ResetPending), "{error:?}");
+    assert!(
+        !Reset::backup_dir(&project.dir).exists(),
+        "the second reset staged nothing"
+    );
+
+    project.dir = first;
+    project
+        .run(
+            Up::default().replace_history(),
+            ResourcesV3,
+            MockPrompter::default(),
+        )
+        .await;
+    project
+        .assert_state(&["migration_reset"], &["migration_reset"])
+        .await;
+}
+
 #[tokio::test]
 async fn a_reset_keeps_a_staging_directory_it_did_not_create() {
     let project = applied_init(Mode::Strict).await;
