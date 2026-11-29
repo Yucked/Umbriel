@@ -1,0 +1,5 @@
+error: `define` names its own field and table, so it cannot be used on a field of an `object` model, which is defined where the object is embedded or flattened
+  --> tests/ui/fail/define_on_object_field.rs:12:9
+   |
+12 |     pub label: String,
+   |         ^^^^^
