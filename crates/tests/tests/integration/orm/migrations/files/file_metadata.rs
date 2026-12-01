@@ -52,6 +52,46 @@ fn a_pair_is_created_whole_or_not_at_all() {
     assert_eq!(in_dir(), 2, "both halves are written");
 }
 
+/// A write removes only the staging files it created: files already in the staging, the one
+/// it refuses to overwrite and the one it never reaches, survive its failure.
+#[test]
+fn a_failed_write_keeps_staging_files_it_did_not_create() {
+    let temp = tempfile::tempdir().expect("a temporary directory");
+    let dir = temp.path().join("migrations");
+    let staging = dir.with_extension("writing");
+    std::fs::create_dir_all(&staging).expect("another write's staging");
+    let existing = [
+        ("20231030025711_note.down.surql", "another write's down"),
+        ("20231030025711_note.up.surql", "another write's up"),
+    ];
+    for (name, content) in existing {
+        std::fs::write(staging.join(name), content).expect("written");
+    }
+    let config = MigrationConfig::new().set_custom_path(&dir);
+    let migration = MigrationFile::TwoWay(
+        MigrationFileTwoWayPair::new(
+            file("20231030025711_note.up.surql", "DEFINE TABLE note;"),
+            file("20231030025711_note.down.surql", "REMOVE TABLE note;"),
+        )
+        .expect("a pair"),
+    );
+
+    let error = migration
+        .create_file(&config)
+        .expect_err("the staging file exists");
+    assert!(matches!(error, MigrationError::Io { .. }), "{error:?}");
+    for (name, content) in existing {
+        assert_eq!(
+            std::fs::read_to_string(staging.join(name)).expect("the file survives"),
+            content
+        );
+    }
+    let in_dir = std::fs::read_dir(&dir)
+        .expect("the directory is read")
+        .count();
+    assert_eq!(in_dir, 0, "nothing reaches the directory");
+}
+
 #[test]
 fn a_pair_is_the_up_and_down_of_one_migration() {
     let up = || file("20231030025711_note.up.surql", "DEFINE TABLE note;");

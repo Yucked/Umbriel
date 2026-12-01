@@ -178,14 +178,12 @@ impl MigrationFile {
             Self::OneWay(m) => vec![(m.name(), m.content())],
             Self::TwoWay(m) => vec![(&m.down.name, &m.down.content), (&m.up.name, &m.up.content)],
         };
-        let staged = files
-            .iter()
-            .map(|(name, _)| staging.join(name.to_string()))
-            .collect::<Vec<_>>();
+        // The staging files this write created, and only those: a file already there, which
+        // `create_new` refuses, is another's and stays.
+        let mut created = Vec::with_capacity(files.len());
         let written = files
             .iter()
-            .zip(&staged)
-            .map(|((name, content), staged)| {
+            .map(|(name, content)| {
                 let target = dir.join(name.to_string());
                 if fs::exists(&target).map_err(|source| MigrationError::Io {
                     action: "checking the migration file",
@@ -198,14 +196,23 @@ impl MigrationFile {
                         source: io::Error::from(io::ErrorKind::AlreadyExists),
                     });
                 }
-                write_new(staged, content)?;
-                Ok((staged.clone(), target))
+                let staged = staging.join(name.to_string());
+                let write_error = |source| MigrationError::Io {
+                    action: "writing the migration file",
+                    path: staged.clone(),
+                    source,
+                };
+                let mut file = fs::File::create_new(&staged).map_err(write_error)?;
+                created.push(staged.clone());
+                file.write_all(content.as_bytes()).map_err(write_error)?;
+                Ok((staged, target))
             })
             .collect::<MigrationResult<Vec<_>>>();
         let moved =
             written.and_then(|moves| move_all(&moves, rename).map_err(FailedMove::into_error));
-        // What is left in the staging is this write's own and never reached the directory.
-        let cleaned = staged
+        // What this write created and is still in the staging never reached the directory; what
+        // was moved in is gone from there.
+        let cleaned = created
             .iter()
             .try_for_each(|path| match fs::remove_file(path) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => Err(MigrationError::Io {
@@ -236,19 +243,6 @@ impl MigrationFile {
         cleaned?;
         removed
     }
-}
-
-/// Creates `path` with `content`, refusing an existing file.
-fn write_new(path: &Path, content: &FileContent) -> MigrationResult<()> {
-    let io_error = |action, source| MigrationError::Io {
-        action,
-        path: path.to_owned(),
-        source,
-    };
-    let mut file = fs::File::create_new(path)
-        .map_err(|source| io_error("writing the migration file", source))?;
-    file.write_all(content.as_bytes())
-        .map_err(|source| io_error("writing the migration file", source))
 }
 
 impl MigrationFile {
