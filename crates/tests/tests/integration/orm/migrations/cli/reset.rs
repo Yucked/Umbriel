@@ -243,11 +243,21 @@ async fn a_reset_keeps_a_staging_directory_it_did_not_create() {
         .expect_err("a second reset cannot take ownership of the staging directory");
 
     assert_eq!(
-        std::fs::read_to_string(recovery_file).expect("recovery file is preserved"),
+        std::fs::read_to_string(&recovery_file).expect("recovery file is preserved"),
         "RETURN 1;"
     );
     project
         .assert_state(&["migration_init"], &["migration_init"])
+        .await;
+
+    // The failed staging cleared the database's pending mark, so once the obstruction is gone
+    // a retry stages and finishes.
+    std::fs::remove_dir_all(&staging).expect("the obstruction is removed");
+    project
+        .run(reset(&project, true), ResourcesV3, MockPrompter::default())
+        .await;
+    project
+        .assert_state(&["migration_reset"], &["migration_reset"])
         .await;
 }
 

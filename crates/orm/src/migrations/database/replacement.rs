@@ -327,8 +327,9 @@ pub(crate) async fn replace_history(
 /// `db`: under the history's lock, taken only if `reading` is still current, the database is
 /// marked with the lock holder's name, then the files are staged, recorded in the backup with
 /// that name as the token, and swapped in. A failure before the swap completes leaves the
-/// original files in place and removes the directories this reset created, and only those,
-/// unless the swap's undo failed.
+/// original files in place, removes the directories this reset created, and only those, and
+/// clears the database's pending mark, so a retry can stage; unless the clean-up or the swap's
+/// undo failed, which keeps both.
 ///
 /// Holding the lock keeps a prune out: one that read the history before the staging finds the
 /// revision moved and cannot take the lock, and one that reads it after finds the backup.
@@ -362,7 +363,24 @@ pub(crate) async fn stage_reset(
         // The mark comes first: a record whose token the database lacks could never finish.
         run_transaction(db, Migration::mark_reset_raw(&holder).to_string()).await?;
         let record = ResetRecord::new(holder, reading, migration);
-        stage_files(dir, mig_config, &record, migration)
+        match stage_files(dir, mig_config, &record, migration) {
+            // Staging failed and removed what it made, so no reset waits: the mark goes, still
+            // under the lock, and a retry can stage. `ResetIncomplete` keeps its backup, and so
+            // the mark.
+            Err(error) if !matches!(error, MigrationError::ResetIncomplete { .. }) => {
+                let cleared = run_transaction(
+                    db,
+                    Migration::clear_pending_reset_raw(&record.token).to_string(),
+                )
+                .await;
+                if let Err(clear_error) = cleared {
+                    log::error!("{error}");
+                    return Err(clear_error);
+                }
+                Err(error)
+            }
+            staged => staged,
+        }
     })
     .await
 }
