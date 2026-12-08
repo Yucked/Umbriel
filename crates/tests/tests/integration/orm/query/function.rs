@@ -221,6 +221,54 @@ fn script_typed_result() {
     );
 }
 
+/// UMB-006: a body that closes the function early, or leaves a brace open, fails to render, so it
+/// cannot continue as SurrealQL.
+#[test]
+fn a_script_body_must_be_one_block() {
+    let script = |body: &str| umbriel::functions::function_fn(vec![Field::new("score")], body);
+    for body in [
+        "{ return 1; }",
+        "{ if (arguments[0]) { return '}'; } return \"{\"; }",
+        "{ return `}`; // }\n }",
+        "{ /* } */ return 1; }",
+        "  { return 1; }  ",
+    ] {
+        let rendered = script(body).to_query();
+        assert!(rendered.is_ok(), "{body}: {rendered:?}");
+    }
+    for body in [
+        "return 1;",
+        "{ return 1; }; DELETE user; function() { return 2; }",
+        "{ return 1; } }",
+        "{ return 1;",
+        "{ return '}; }",
+        "{ return 1; /* }",
+        "{ return 1; // }",
+        "",
+    ] {
+        assert_render_error(&script(body), "one `{ … }` block");
+    }
+}
+
+/// The body is caller-written text, so a query holding it binds no values.
+#[test]
+fn a_script_body_is_raw_text() {
+    let error = function!((21), "{ return arguments[0] * 2; }")
+        .to_query()
+        .expect_err("bound value beside raw text");
+    assert!(
+        error
+            .to_string()
+            .contains("raw SurrealQL cannot share a query"),
+        "{error}"
+    );
+    assert!(
+        function!((Field::new("score")), "{ return arguments[0] * 2; }")
+            .to_query()
+            .is_ok()
+    );
+}
+
 fn doubled() -> umbriel::Function<kinds::Int> {
     function!((21), "{ return arguments[0] * 2; }").typed::<kinds::Int>()
 }

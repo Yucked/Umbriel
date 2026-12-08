@@ -243,7 +243,13 @@ impl<K: KindOf> Render for Function<K> {
         }
         out.push_str("(").push(&self.args).push_str(")");
         if let Callee::Script(body) = &self.callee {
-            out.push_str(" ").push_str(body);
+            if !crate::functions::is_one_block(body) {
+                out.push_error(
+                    "a script body must be one `{ … }` block, with its braces balanced outside \
+                     strings and comments",
+                );
+            }
+            out.push_str(" ").push_raw(body);
         }
     }
 }
