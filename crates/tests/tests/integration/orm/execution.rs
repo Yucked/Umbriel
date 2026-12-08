@@ -512,6 +512,23 @@ mod checking {
             query.run(&db).await.expect("success");
             assert_eq!(people(&db).await, ["bob"]);
 
+            // The check drops the cancelled statements' results without renumbering the rest, so
+            // positions still count them, and both selectors reach the final result.
+            let query = Raw::new(
+                "BEGIN TRANSACTION; CREATE person:dave; CANCEL TRANSACTION; RETURN 'done';",
+            );
+            for selector in [umbriel::StatementIndex::At(3), umbriel::StatementIndex::Last] {
+                let done: Option<String> =
+                    query.get_data_of(&db, selector).await.expect("success");
+                assert_eq!(done.as_deref(), Some("done"), "{selector:?}");
+            }
+            let cancelled: Option<String> = query
+                .get_data_of(&db, umbriel::StatementIndex::At(1))
+                .await
+                .expect("success");
+            assert_eq!(cancelled, None, "a cancelled statement has no result");
+            assert_eq!(people(&db).await, ["bob"]);
+
             let query = Raw::new(
                 "BEGIN TRANSACTION; CREATE person:carol; CANCEL TRANSACTION; THROW 'after';",
             );

@@ -147,10 +147,21 @@ pub fn classify(source: surrealdb::Error, statement: Option<StatementContext>) -
 
 /// Runs a rendered query and checks every statement's result.
 pub(crate) async fn execute(db: &impl Executor, query: Query) -> Result<IndexedResults> {
+    Ok(execute_counted(db, query).await?.0)
+}
+
+/// [`execute`], with the number of statements the response held. Counted before the check, which
+/// removes the excused cancelled statements without renumbering the rest: the SDK keeps each
+/// result at its statement's position, so the count after the check is not the last position.
+pub(crate) async fn execute_counted(
+    db: &impl Executor,
+    query: Query,
+) -> Result<(IndexedResults, usize)> {
     let (sql, vars) = query.into_parts();
     let mut results = db.query(sql).bind(vars).await?;
+    let statements = results.num_statements();
     check(&mut results)?;
-    Ok(results)
+    Ok((results, statements))
 }
 
 /// [`execute`], with the SDK's per-statement statistics.
@@ -340,7 +351,15 @@ fn check(results: &mut IndexedResults) -> Result<()> {
 /// rejects longer ones, which breaks every `V` that is itself an array, such as a `RETURN DIFF`
 /// patch.
 pub(crate) fn take_one<V: SurrealValue>(results: IndexedResults) -> Result<Option<V>> {
-    take_statement(results, StatementIndex::At(0))
+    take_at(results, 0)
+}
+
+/// Decodes the result at `index` as [`take_one`] does.
+fn take_at<V: SurrealValue>(mut results: IndexedResults, index: usize) -> Result<Option<V>> {
+    match results.take::<Value>(index).map_err(Error::Conversion)? {
+        Value::None => Ok(None),
+        value => V::from_value(value).map(Some).map_err(Error::Conversion),
+    }
 }
 
 /// The statement of a response whose result [`Runnable::get_data_of`](crate::Runnable::get_data_of)
@@ -353,14 +372,15 @@ pub enum StatementIndex {
     Last,
 }
 
-/// [`take_one`] for the chosen statement. The position is checked against the response first,
-/// since the SDK reads a missing slot as `NONE`, which would pass for a statement returning
-/// nothing.
+/// [`take_one`] for the chosen statement of a response of `statements` statements, the count
+/// [`execute_counted`] gives. The position is checked against that count first, since the SDK reads
+/// a missing slot as `NONE`, which would pass for a statement returning nothing. A statement an
+/// intentional `CANCEL` discarded has no result, so it decodes as `None`.
 pub(crate) fn take_statement<V: SurrealValue>(
-    mut results: IndexedResults,
+    results: IndexedResults,
+    statements: usize,
     statement: StatementIndex,
 ) -> Result<Option<V>> {
-    let statements = results.num_statements();
     let index = match statement {
         StatementIndex::At(index) => index,
         StatementIndex::Last => statements.saturating_sub(1),
@@ -368,10 +388,7 @@ pub(crate) fn take_statement<V: SurrealValue>(
     if index >= statements {
         return Err(Error::NoSuchStatement { index, statements });
     }
-    match results.take::<Value>(index).map_err(Error::Conversion)? {
-        Value::None => Ok(None),
-        value => V::from_value(value).map(Some).map_err(Error::Conversion),
-    }
+    take_at(results, index)
 }
 
 /// Chooses the error to report for a response of `statement_count` statements, given the failed

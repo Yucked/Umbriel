@@ -1,6 +1,8 @@
 use crate::{
     Error, Executor, Field, Model, Projections, Queryable, Render, Result, ValueLike,
-    execution::{StatementIndex, execute, execute_with_stats, take_one, take_statement},
+    execution::{
+        StatementIndex, execute, execute_counted, execute_with_stats, take_one, take_statement,
+    },
 };
 use surrealdb::{IndexedResults, method::WithStats, types::SurrealValue};
 
@@ -79,7 +81,8 @@ where
     /// # Errors
     ///
     /// The errors of [`get_data`](Self::get_data), and [`Error::NoSuchStatement`] when the chosen
-    /// position is past the last statement.
+    /// position is past the last statement. Positions count every statement, including those an
+    /// intentional `CANCEL` discarded, which decode as `None`.
     fn get_data_of<T>(
         &self,
         db: &impl Executor,
@@ -89,7 +92,10 @@ where
         Self: Sync,
         T: SurrealValue,
     {
-        async move { take_statement(self.run(db).await?, statement) }
+        async move {
+            let (results, statements) = execute_counted(db, self.to_query()?).await?;
+            take_statement(results, statements, statement)
+        }
     }
 }
 
