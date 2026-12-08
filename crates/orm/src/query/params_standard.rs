@@ -19,7 +19,7 @@
 #[macro_export]
 macro_rules! create_param_name_fn {
     ($(#[$attr:meta])* => $value:expr) => {
-        $crate::internal_tools::paste! {
+        $crate::__private::paste! {
             $(#[$attr])*
             pub struct [< Param $value:camel >]($crate::Param);
 
@@ -39,7 +39,7 @@ macro_rules! create_param_name_fn {
         }
     };
     ($value:expr) => {
-        $crate::internal_tools::paste! {
+        $crate::__private::paste! {
             pub struct [< Param $value:camel >]($crate::Param);
 
             impl ::std::ops::Deref for [< Param $value:camel >] {

@@ -345,7 +345,7 @@ macro_rules! check_unique_idents {
     // Recursive case: check head against the rest and recurse
     ($head:ident, $($tail:ident),+ $(,)?) => {
         // Generate a unique constant for $head
-        $crate::internal_tools::paste! {
+        $crate::__private::paste! {
             // The name keeps the field's own case: upper-casing it would make `a` and `A` collide.
             #[allow(non_upper_case_globals)]
             const [<UNIQUE_ $head>]: () = ();
