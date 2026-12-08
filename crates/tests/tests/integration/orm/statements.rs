@@ -39,6 +39,7 @@ mod select;
 mod show;
 mod subquery;
 mod throw;
+mod transaction;
 mod update;
 mod upsert;
 mod use_;
@@ -57,6 +58,32 @@ use umbriel_tests::{support::statements::*, *};
 
 async fn run(db: &Surreal<Any>, statement: impl Runnable + Sync) {
     statement.run(db).await.expect("ran");
+}
+
+/// UMB-055: the statement builders are `Debug` and `Clone`, the generic ones whatever their
+/// output type is.
+mod compiles_statement_derives {
+    use umbriel::statements::{
+        InfoStatement, InfoStatementInit, LiveSelectStatement, QueryTransaction,
+        ShowChangesStatement, SleepStatement, ThrowStatement,
+    };
+
+    /// An output type with neither trait.
+    #[expect(dead_code, reason = "named only as a type parameter")]
+    struct Opaque;
+
+    fn debug_and_clone<T: std::fmt::Debug + Clone>() {}
+
+    #[test]
+    fn statements() {
+        debug_and_clone::<InfoStatementInit>();
+        debug_and_clone::<InfoStatement<Opaque>>();
+        debug_and_clone::<LiveSelectStatement<Opaque>>();
+        debug_and_clone::<QueryTransaction>();
+        debug_and_clone::<ShowChangesStatement>();
+        debug_and_clone::<SleepStatement>();
+        debug_and_clone::<ThrowStatement>();
+    }
 }
 
 mod rendering {
