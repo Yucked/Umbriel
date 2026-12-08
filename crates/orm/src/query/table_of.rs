@@ -7,7 +7,7 @@ use surrealdb::types::{RecordIdKeyRange, SurrealValue, Table};
 
 use crate::{
     __private::ModelField,
-    All, Conditional, Deletable, Error, Executor, Field, FieldTuple, Filter, Model, RecordId,
+    All, Conditional, Deletable, Error, Executor, Field, FieldTuple, Model, RecordId,
     RecordKey, RecordRange, Result, Writable, count,
     statements::{
         DeleteStatement, SelectCount, SelectStatement, delete::delete, select,
@@ -243,12 +243,14 @@ impl<T: Model> TableOf<T> {
         self.select().where_(filter)
     }
 
-    /// Counts the records of this table matching `filter`.
+    /// Counts the records of this table matching `filter`. The filter is a `WHERE` clause, so
+    /// only matching records are read and an index on the filtered fields can serve it.
     pub fn count_where(&self, filter: impl Conditional + Clone) -> SelectCount {
         SelectCount::new(
             select_value(Field::new("count")).from(
-                select(count!(Filter::new(filter)))
+                select(count!())
                     .from(self.table.clone())
+                    .where_(filter)
                     .group_all(),
             ),
         )
