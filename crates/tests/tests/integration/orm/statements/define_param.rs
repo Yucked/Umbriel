@@ -1,14 +1,7 @@
 //! `DEFINE PARAM` (`orm/src/statements/define_param.rs`): its single-form `PERMISSIONS`, and
 //! what they let a record user read.
 
-use std::collections::BTreeMap;
-
-use surrealdb::opt::auth::Record;
-use umbriel::{
-    Operatable, Param, Raw, Render, Runnable,
-    statements::{define_access, define_param, record_access},
-};
-use umbriel_tests::*;
+use umbriel_tests::{support::statements::*, *};
 
 /// A record user may read a `PERMISSIONS FULL` param, and reading a `PERMISSIONS NONE` one is
 /// refused (S23, left by #13 for #15's record-access setup). SurrealDB 3.3.4 refuses it as a
@@ -26,34 +19,7 @@ async fn permissions_decide_what_a_record_user_reads() {
     ] {
         definition.run(&db).await.expect("defined");
     }
-    define_access("account")
-        .on_database()
-        .record(
-            record_access()
-                .signup(Raw::new("CREATE person SET name = $name"))
-                .signin(Raw::new("SELECT * FROM person WHERE name = $name")),
-        )
-        .run(&db)
-        .await
-        .expect("defined");
-
-    let user = guest(Endpoint::Main).await;
-    bounded(
-        "signing up",
-        user.signup(Record {
-            namespace: guard.namespace().to_owned(),
-            database: guard.database().to_owned(),
-            access: "account".to_owned(),
-            params: BTreeMap::from([("name".to_owned(), "Alice".to_owned())]),
-        }),
-    )
-    .await;
-    bounded("selecting the test database", async {
-        user.use_ns(guard.namespace())
-            .use_db(guard.database())
-            .await
-    })
-    .await;
+    let user = record_user(&db, &guard, "Alice").await;
     let public: String = read(&user, "RETURN $public;").await;
     assert_eq!(public, "Hello");
     assert!(

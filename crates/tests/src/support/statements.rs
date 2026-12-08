@@ -55,6 +55,39 @@ pub async fn run(db: &Surreal<Any>, statement: impl Runnable + Sync) {
     statement.run(db).await.expect("statement succeeds");
 }
 
+/// Defines the record access `account` on the test database, which signs a `person` up by
+/// name, and returns a new connection signed up through it as `name` and using that database.
+pub async fn record_user(db: &Surreal<Any>, guard: &TestDb, name: &str) -> Surreal<Any> {
+    define_access("account")
+        .on_database()
+        .record(
+            record_access()
+                .signup(Raw::new("CREATE person SET name = $name"))
+                .signin(Raw::new("SELECT * FROM person WHERE name = $name")),
+        )
+        .run(db)
+        .await
+        .expect("defined");
+    let user = guest(Endpoint::Main).await;
+    bounded(
+        "signing up",
+        user.signup(Record {
+            namespace: guard.namespace().to_owned(),
+            database: guard.database().to_owned(),
+            access: "account".to_owned(),
+            params: BTreeMap::from([("name".to_owned(), name.to_owned())]),
+        }),
+    )
+    .await;
+    bounded("selecting the test database", async {
+        user.use_ns(guard.namespace())
+            .use_db(guard.database())
+            .await
+    })
+    .await;
+    user
+}
+
 pub async fn ships(db: &Surreal<Any>) -> Vec<String> {
     read(db, "SELECT VALUE name FROM space_ship ORDER BY name;").await
 }
