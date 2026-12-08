@@ -1,6 +1,6 @@
 use crate::{
     Error, Executor, Field, Model, Projections, Queryable, Render, Result, ValueLike,
-    execution::{execute, execute_with_stats, take_one},
+    execution::{StatementIndex, execute, execute_with_stats, take_one, take_statement},
 };
 use surrealdb::{IndexedResults, method::WithStats, types::SurrealValue};
 
@@ -60,6 +60,36 @@ where
         T: SurrealValue,
     {
         async move { take_one(self.run(db).await?) }
+    }
+
+    /// [`get_data`](Self::get_data) for the chosen statement rather than the first, such as the
+    /// `RETURN` at the end of a chain or transaction whose first statement is a `LET` or `BEGIN`.
+    ///
+    /// ```no_run
+    /// # use umbriel::{*, statements::{let_, return_}};
+    /// # async fn example(db: &impl Executor) -> Result<()> {
+    /// let total: Option<i64> = chain(let_("x").equal_to(41))
+    ///     .chain(return_(Param::new("x").add(1)))
+    ///     .get_data_of(db, StatementIndex::Last)
+    ///     .await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`get_data`](Self::get_data), and [`Error::Conversion`] when the chosen
+    /// position is past the last statement.
+    fn get_data_of<T>(
+        &self,
+        db: &impl Executor,
+        statement: StatementIndex,
+    ) -> impl Future<Output = Result<Option<T>>> + Send
+    where
+        Self: Sync,
+        T: SurrealValue,
+    {
+        async move { take_statement(self.run(db).await?, statement) }
     }
 }
 

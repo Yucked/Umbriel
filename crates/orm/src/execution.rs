@@ -339,8 +339,31 @@ fn check(results: &mut IndexedResults) -> Result<()> {
 /// Takes the raw value because the SDK's `take::<Option<V>>` unwraps a one-element array and
 /// rejects longer ones, which breaks every `V` that is itself an array, such as a `RETURN DIFF`
 /// patch.
-pub(crate) fn take_one<V: SurrealValue>(mut results: IndexedResults) -> Result<Option<V>> {
-    match results.take::<Value>(0).map_err(Error::Conversion)? {
+pub(crate) fn take_one<V: SurrealValue>(results: IndexedResults) -> Result<Option<V>> {
+    take_statement(results, StatementIndex::At(0))
+}
+
+/// The statement of a response whose result [`Runnable::get_data_of`](crate::Runnable::get_data_of)
+/// decodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatementIndex {
+    /// The statement at this position, from 0.
+    At(usize),
+    /// The last statement, such as the `RETURN` that ends a chain of `LET`s.
+    Last,
+}
+
+/// [`take_one`] for the chosen statement. A position past the last statement is a
+/// [`Error::Conversion`], as the SDK reports it.
+pub(crate) fn take_statement<V: SurrealValue>(
+    mut results: IndexedResults,
+    statement: StatementIndex,
+) -> Result<Option<V>> {
+    let index = match statement {
+        StatementIndex::At(index) => index,
+        StatementIndex::Last => results.num_statements().saturating_sub(1),
+    };
+    match results.take::<Value>(index).map_err(Error::Conversion)? {
         Value::None => Ok(None),
         value => V::from_value(value).map(Some).map_err(Error::Conversion),
     }
