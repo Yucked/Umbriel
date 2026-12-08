@@ -45,12 +45,15 @@ pub fn begin_transaction() -> QueryTransaction {
 }
 
 /// A transaction collecting its statements.
+#[derive(Debug, Clone)]
 pub struct QueryTransaction {
     queries: Vec<Fragment>,
 }
 
 impl QueryTransaction {
-    /// Adds a statement to the transaction.
+    /// Adds a statement to the transaction. A transaction inside it, directly or through a chain
+    /// or block, fails when the query is rendered, since SurrealDB refuses a nested `BEGIN`.
+    /// `USE`, `LIVE SELECT` and `KILL` run inside a transaction like any other statement.
     pub fn query(mut self, query: impl Queryable) -> Self {
         self.queries.push(query.into_fragment());
         self
@@ -88,13 +91,15 @@ pub struct TransactionCompletion {
 
 impl Render for TransactionCompletion {
     fn render(&self, out: &mut Renderer) {
-        out.push_str("BEGIN TRANSACTION;\n");
-        for query in &self.queries {
-            out.push_str("\n").push(query).push_str("\n");
-        }
-        out.push_str(match self.completion {
-            Completion::Commit => "\nCOMMIT TRANSACTION;\n\t",
-            Completion::Cancel => "\nCANCEL TRANSACTION;\n\t",
+        out.push_transaction(|out| {
+            out.push_str("BEGIN TRANSACTION;\n");
+            for query in &self.queries {
+                out.push_str("\n").push(query).push_str("\n");
+            }
+            out.push_str(match self.completion {
+                Completion::Commit => "\nCOMMIT TRANSACTION;\n\t",
+                Completion::Cancel => "\nCANCEL TRANSACTION;\n\t",
+            });
         });
     }
 }
