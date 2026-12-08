@@ -353,16 +353,21 @@ pub enum StatementIndex {
     Last,
 }
 
-/// [`take_one`] for the chosen statement. A position past the last statement is a
-/// [`Error::Conversion`], as the SDK reports it.
+/// [`take_one`] for the chosen statement. The position is checked against the response first,
+/// since the SDK reads a missing slot as `NONE`, which would pass for a statement returning
+/// nothing.
 pub(crate) fn take_statement<V: SurrealValue>(
     mut results: IndexedResults,
     statement: StatementIndex,
 ) -> Result<Option<V>> {
+    let statements = results.num_statements();
     let index = match statement {
         StatementIndex::At(index) => index,
-        StatementIndex::Last => results.num_statements().saturating_sub(1),
+        StatementIndex::Last => statements.saturating_sub(1),
     };
+    if index >= statements {
+        return Err(Error::NoSuchStatement { index, statements });
+    }
     match results.take::<Value>(index).map_err(Error::Conversion)? {
         Value::None => Ok(None),
         value => V::from_value(value).map(Some).map_err(Error::Conversion),

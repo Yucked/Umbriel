@@ -125,6 +125,15 @@ pub enum Error {
     #[error("no record returned from {0}")]
     RecordNotFound(String),
 
+    /// A statement was asked for by a position the response does not have.
+    #[error("statement {index} was asked for, but the response holds {statements}")]
+    NoSuchStatement {
+        /// The position asked for, from 0.
+        index: usize,
+        /// The number of statements in the response.
+        statements: usize,
+    },
+
     /// [`LiveStream::resubscribe`](crate::statements::LiveStream::resubscribe) switched to a new
     /// subscription, but ending the old one failed: the old live query may still be registered on
     /// the server, with no stream left to deliver to. A best-effort `KILL` of it is sent once
@@ -213,6 +222,7 @@ impl Error {
             | Self::Conversion(_)
             | Self::FieldsUnfetchableNotARecordLink(_)
             | Self::RecordNotFound(_)
+            | Self::NoSuchStatement { .. }
             | Self::StaleSubscription { .. } => Retry::Never,
             #[cfg(feature = "migrations")]
             Self::Migration(error) => match error.as_ref() {

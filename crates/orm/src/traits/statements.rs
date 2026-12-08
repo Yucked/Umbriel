@@ -78,7 +78,7 @@ where
     ///
     /// # Errors
     ///
-    /// The errors of [`get_data`](Self::get_data), and [`Error::Conversion`] when the chosen
+    /// The errors of [`get_data`](Self::get_data), and [`Error::NoSuchStatement`] when the chosen
     /// position is past the last statement.
     fn get_data_of<T>(
         &self,

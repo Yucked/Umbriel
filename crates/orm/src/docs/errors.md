@@ -30,7 +30,7 @@ error.
 | --- | --- | --- |
 | `Safe` | `Conflict` | Restart the failed transaction. Writes committed before it, such as earlier statements of the same batch outside it, stay applied, so replaying a larger batch isn't safe |
 | `Uncertain` | A failed transport, a server-reported timeout, a cancellation, a commit whose outcome is unknown, and any SDK error without a structured kind | There isn't enough information to tell whether the write applied: check the database before writing again |
-| `Never` | Failures before anything is sent (`QueryBuilder`, a model's table and field checks, a client never connected or already connected); server refusals (`RecordExists`, `TableNotFound`, `NotAllowed`, and SDK validation, thrown, not-found, already-exists and configuration errors, and statements that weren't executed); failures after a finished run (`Conversion`, `TooManyItemsReturned`, `RecordNotFound`) | No retry is recommended. This isn't a guarantee that nothing applied |
+| `Never` | Failures before anything is sent (`QueryBuilder`, a model's table and field checks, a client never connected or already connected); server refusals (`RecordExists`, `TableNotFound`, `NotAllowed`, and SDK validation, thrown, not-found, already-exists and configuration errors, and statements that weren't executed); failures after a finished run (`Conversion`, `TooManyItemsReturned`, `RecordNotFound`, `NoSuchStatement`) | No retry is recommended. This isn't a guarantee that nothing applied |
 
 A migration failure takes the advice of the database error it wraps.
 
