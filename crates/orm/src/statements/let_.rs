@@ -22,7 +22,8 @@ use super::{Statement, impl_statement};
 /// let_("users").equal_to(select(All).from(user));
 /// ```
 ///
-/// An invalid name (see [`Param::check`]) fails when the query is rendered.
+/// An invalid name (see [`Param::check`]), or a statement without a value
+/// ([`equal_to`](LetStatement::equal_to)), fails when the query is rendered.
 pub fn let_(name: impl Into<Cow<'static, str>>) -> LetStatement {
     LetStatement {
         parameter: Param::new(name),
@@ -123,9 +124,11 @@ impl Statement for LetStatement {
         if let Some(kind) = &self.kind {
             out.push_str(": ").push(kind);
         }
-        if let Some(value) = &self.value {
-            out.push_str(" = ").push(value);
-        }
+        let Some(value) = &self.value else {
+            out.push_error("a LET statement needs a value: call `equal_to`");
+            return;
+        };
+        out.push_str(" = ").push(value);
     }
 }
 
