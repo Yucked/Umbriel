@@ -23,7 +23,7 @@ pub mod validators;
 
 pub use data_model::{Cast, Constant, cast, cast_dynamic};
 pub use errors::{Error, Result, Retry, StatementContext};
-pub use execution::{Executor, RowStream, StreamEvent};
+pub use execution::{Executor, RowStream, StatementIndex, StreamEvent};
 pub use functions::count;
 pub use query::access::{JwtAlgorithm, Level, OnDatabase, OnLevel, OnNamespace, OnRoot};
 pub use query::alias::{Alias, AliasName, Aliasable};
@@ -223,21 +223,25 @@ pub use umbriel_macros::transaction;
 /// # Example
 ///
 /// Defines `fn::double`: `double_statement()` is its `DEFINE FUNCTION`, and `double!` and
-/// `double_fn` call it.
+/// `double_fn` call it. An optional `-> kind` after the arguments is the kind the function
+/// returns: it is written on the definition, and the call is a `Function` of that kind (from
+/// [`kinds`]), so it enters the typed expressions that kind can. Without one, the call is untyped.
+/// Permissions are set on the statement, e.g. `double_statement().permissions_none()`.
 ///
 /// ```
 /// use umbriel::*;
 ///
-/// define_function!(double(amount: int) {
+/// define_function!(double(amount: int) -> int {
 ///     return amount.multiply(2);
 /// });
 ///
 /// fn main() {
 ///     assert_eq!(
 ///         double_statement().to_debug_sql(),
-///         "DEFINE FUNCTION fn::double($amount: int) {\nRETURN $amount * 2;\n};"
+///         "DEFINE FUNCTION fn::double($amount: int) -> int {\nRETURN $amount * 2;\n};"
 ///     );
-///     assert_eq!(double!(21).to_debug_sql(), "fn::double(21)");
+///     let doubled: Function<kinds::Int> = double!(21);
+///     assert_eq!(doubled.to_debug_sql(), "fn::double(21)");
 /// }
 /// ```
 pub use umbriel_macros::define_function;
@@ -297,15 +301,43 @@ pub mod test_support {
     };
 }
 
-#[doc(hidden)]
-pub mod internal_tools {
-    pub use paste::paste;
+/// The names most queries need, for one glob import: `use umbriel::prelude::*;`.
+///
+/// It holds the `#[model]` attribute, the traits whose methods models, fields and statements are
+/// used through, the common value types, and the builders of the everyday statements. Everything
+/// else, such as definitions and SurrealQL functions, is imported from its own path. The crate
+/// root also exports everything, but a glob of the root brings in several hundred names.
+///
+/// ```
+/// use umbriel::prelude::*;
+///
+/// #[model(node, table = "user")]
+/// pub struct User {
+///     pub id: RecordId<Self>,
+///     pub age: u8,
+/// }
+///
+/// let adults = select(All).from(User::table()).where_(User::schema().age.greater_than(17));
+/// assert_eq!(adults.to_debug_sql(), "SELECT * FROM user WHERE age > 17;");
+/// ```
+pub mod prelude {
+    pub use crate::statements::{
+        Returning, create, delete, insert, let_, relate, return_, select, select_value, update,
+        upsert,
+    };
+    pub use crate::{
+        All, Conditional, E, Edge, Error, Executor, Field, Filter, LinkMany, LinkOne, LinkSelf,
+        Model, NONE, NULL, Node, Object, Operatable, Param, Raw, RecordId, Relate, Render, Result,
+        Runnable, SchemaGetter, SetterArray, SetterAssignable, SetterNumeric, SurrealCrud,
+        SurrealCrudNode, SurrealRead, Table, block, chain, cond, model, transaction, where_,
+    };
 }
 
-/// Items `#[model]` expands to; not part of the public API.
+/// Items `#[model]` and the exported `macro_rules!` macros expand to; not part of the public API.
 #[doc(hidden)]
 pub mod __private {
     pub use crate::statements::any::overlapping_members;
+    pub use paste::paste;
     pub use umbriel_macros::ModelCodegen;
 
     /// Implemented by `#[model]` for every field wrapper it generates: `M` is the model or object
