@@ -69,7 +69,6 @@ mod compiles_statement_derives {
     };
 
     /// An output type with neither trait.
-    #[expect(dead_code, reason = "named only as a type parameter")]
     struct Opaque;
 
     fn debug_and_clone<T: std::fmt::Debug + Clone>() {}
