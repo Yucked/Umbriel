@@ -533,7 +533,7 @@ impl Filter {
         self.combine(" AND ", filter)
     }
 
-    /// Wraps this `Filter` instance in parenthesis.
+    /// Wraps this `Filter` instance in parenthesis. An empty filter stays empty.
     ///
     /// # Example
     ///
@@ -548,6 +548,10 @@ impl Filter {
     /// assert_eq!(filter.to_debug_sql(), "((age > 18) OR (title = 'Professor'))");
     /// ```
     pub fn parenthesized(&self) -> Self {
+        // An empty filter stays empty: `()` is not a condition.
+        if self.is_empty() {
+            return self.clone();
+        }
         Filter {
             node: Arc::new(FilterNode::Group(self.clone())),
             grouped: true,
@@ -567,10 +571,27 @@ impl Filter {
         matches!(&*self.node, FilterNode::Condition(condition) if condition.is_empty())
     }
 
-    /// The condition as a filter, or `None` when it renders to nothing, so a `WHERE` clause is
-    /// left out rather than written empty.
+    /// The condition as a filter, or `None` when it renders to nothing, so a `WHERE` clause that
+    /// only narrows a read is left out rather than written empty.
     pub(crate) fn non_empty(condition: impl Conditional) -> Option<Self> {
         Some(Self::new(condition)).filter(|filter| !filter.is_empty())
+    }
+
+    /// Writes ` WHERE condition` for a statement that changes records. An empty condition fails
+    /// the query instead of being left out: leaving it out would change every record of the
+    /// target. A write meant for every record leaves out `where_`.
+    pub(crate) fn push_write_where(out: &mut Renderer, condition: Option<&Self>) {
+        let Some(condition) = condition else {
+            return;
+        };
+        if condition.is_empty() {
+            out.push_error(
+                "the WHERE condition of a write is empty, which would change every record; \
+                 leave out `where_` to target every record",
+            );
+            return;
+        }
+        out.push_str(" WHERE ").push(condition);
     }
 
     /// Combines with an empty operand by keeping the other one, so `Filter::default().and(x)` is
