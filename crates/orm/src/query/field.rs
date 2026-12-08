@@ -247,7 +247,7 @@ impl Lookup {
 
     /// `WHERE condition`: only the edges matching `condition`.
     pub fn where_(mut self, condition: impl Conditional) -> Self {
-        self.condition = Some(Filter::new(condition));
+        self.condition = Filter::non_empty(condition);
         self
     }
 
@@ -810,8 +810,7 @@ impl Field {
         self
     }
 
-    /// `->lookup`: follows the outgoing edges the lookup names. (Not `out`/`in_`: an inherent
-    /// `in_` would hide [`Operatable::in_`](crate::Operatable::in_), `INSIDE`.)
+    /// `->lookup`: follows the outgoing edges the lookup names.
     pub fn outgoing(self, lookup: Lookup) -> Self {
         self.step(Step::Edges(Some(Arrow::Right)), lookup)
     }
