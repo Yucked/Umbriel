@@ -106,14 +106,27 @@ struct DefineFunctionStatementParser {
     body: Body,
 }
 
-/// The tokens before the body's braces, as text: a return kind such as `array<int>`.
-fn parse_until_body(input: ParseStream) -> syn::Result<String> {
-    let mut type_string = String::new();
-    while !input.is_empty() && !input.peek(syn::token::Brace) {
-        let token = input.parse::<TokenTree>()?;
-        type_string.push_str(&token.to_string());
+/// The return kind and the body after `->`. The body is the last token, a brace group; the
+/// tokens before it are the kind, which may hold braces of its own, such as the object literal
+/// in `{ age: int } | string`.
+fn parse_kind_and_body(input: ParseStream) -> syn::Result<(FieldTypeParser, Body)> {
+    let span = input.span();
+    let mut tokens = vec![];
+    while !input.is_empty() {
+        tokens.push(input.parse::<TokenTree>()?);
     }
-    Ok(type_string)
+    let body = match tokens.pop() {
+        Some(TokenTree::Group(group)) if group.delimiter() == proc_macro2::Delimiter::Brace => {
+            syn::parse2::<Body>(TokenTree::Group(group).into())?
+        }
+        _ => return Err(syn::Error::new(span, "expected a return kind, then the body in braces")),
+    };
+    if tokens.is_empty() {
+        return Err(syn::Error::new(span, "expected a return kind after `->`"));
+    }
+    let type_string = tokens.iter().map(ToString::to_string).collect::<String>();
+    let kind = surql::parse_kind(&type_string, span).map(FieldTypeParser)?;
+    Ok((kind, body))
 }
 
 impl Parse for DefineFunctionStatementParser {
@@ -124,16 +137,13 @@ impl Parse for DefineFunctionStatementParser {
         let _ = syn::parenthesized!(args_content in input);
         let parsed_args = args_content.parse_terminated(Argument::parse, Token![,])?;
 
-        let returns = if input.peek(Token![->]) {
+        let (returns, body) = if input.peek(Token![->]) {
             input.parse::<Token![->]>()?;
-            let span = input.span();
-            let type_string = parse_until_body(input)?;
-            Some(surql::parse_kind(&type_string, span).map(FieldTypeParser)?)
+            let (kind, body) = parse_kind_and_body(input)?;
+            (Some(kind), body)
         } else {
-            None
+            (None, input.parse::<Body>()?)
         };
-
-        let body = input.parse::<Body>()?;
 
         Ok(Self {
             function_name,
@@ -219,46 +229,68 @@ impl DefineFunctionStatementParser {
             )
         });
 
+        // Each argument as an `Option`: `None` for an optional argument left out.
         let args_converted = args.iter().map(|param| {
             let name = &param.name;
             let type_ = &param.type_.to_lib_type();
             if param.type_.is_option() {
-                // An omitted optional argument is passed as `NONE`.
-                quote!(
-                    let #name: #type_ = #name.into();
-                    let #name = #name.unwrap_or_else(|| #crate_name::ValueLike::from(#crate_name::NONE));
-                )
+                quote!(::std::convert::Into::<#type_>::into(#name))
             } else {
-                quote!(let #name: #type_ = #name.into();)
+                quote!(::std::option::Option::Some(#crate_name::ValueLike::from(
+                    ::std::convert::Into::<#type_>::into(#name)
+                )))
             }
         });
-        let arg_names = args.iter().map(|param| &param.name);
+        let call_args = proc_macro2::Ident::new("call_args", proc_macro2::Span::mixed_site());
 
         let exported_function_name = format_ident!("{function_name}_fn");
         let generated_function_def = quote!(
             pub fn #exported_function_name(#( #function_params ), *)
                 -> #crate_name::Function<#result_kind>
             {
-                #( #args_converted )*
-
+                let mut #call_args: ::std::vec::Vec<::std::option::Option<#crate_name::ValueLike>> =
+                    ::std::vec![#( #args_converted ),*];
+                // Trailing optional arguments left out are not passed; one left out before an
+                // argument that is given is passed as `NONE`, keeping the positions.
+                while #call_args.pop_if(|arg| arg.is_none()).is_some() {}
                 #crate_name::Function::__custom(
                     stringify!(#function_name),
-                    ::std::vec![#( #crate_name::ValueLike::from(#arg_names) ),*],
+                    #call_args
+                        .into_iter()
+                        .map(|arg| arg.unwrap_or_else(|| #crate_name::ValueLike::from(#crate_name::NONE)))
+                        .collect(),
                 )
                 .typed::<#result_kind>()
             }
         );
 
+        // One arm per arity, from the last required argument to every argument: the optional
+        // arguments after the given ones are left out.
+        let required = args
+            .iter()
+            .rposition(|param| !param.type_.is_option())
+            .map_or(0, |index| index + 1);
+        let arms = (required..=args.len()).map(|given| {
+            let metavars = (0..given)
+                .map(|index| format_ident!("__arg{index}"))
+                .collect::<Vec<_>>();
+            let omitted = (given..args.len())
+                .map(|_| quote!(::std::option::Option::None::<#crate_name::ValueLike>));
+            quote!(
+                (#( $#metavars:expr ),* $(,)?) => {
+                    {
+                        #generated_function_def
+                        #exported_function_name(#( $#metavars, )* #( #omitted ),*)
+                    }
+                };
+            )
+        });
+
         let generated_func_macro = quote!(
                 #[macro_use]
                 macro_rules! #function_name {
-                    ($($param:expr),*) => {
-                        {
-                            #generated_function_def
-                            #exported_function_name($($param),*)
-                        }
-                    }
-                 }
+                    #( #arms )*
+                }
         );
         quote!(
             #define_function_statement
