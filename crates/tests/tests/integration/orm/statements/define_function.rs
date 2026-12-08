@@ -47,6 +47,74 @@ fn a_path_of_identifiers_renders_on_both_builders() {
 }
 
 #[test]
+fn a_return_kind_and_permissions_render_in_the_parsed_order() {
+    let sql = add_one("add_one")
+        .returns(Kind::Int)
+        .comment("adds one")
+        .permissions_where(Param::new("auth").is_not(umbriel::NONE))
+        .to_debug_sql();
+    assert_eq!(
+        sql,
+        "DEFINE FUNCTION fn::add_one($x: int) -> int {\nRETURN $x + 1;\n} COMMENT 'adds one' \
+         PERMISSIONS WHERE $auth IS NOT NONE;"
+    );
+    assert_parses(&sql);
+    assert_sql(
+        &add_one("add_one").permissions_none(),
+        "DEFINE FUNCTION fn::add_one($x: int) {\nRETURN $x + 1;\n} PERMISSIONS NONE;",
+    );
+    assert_sql(
+        &add_one("add_one").permissions_full(),
+        "DEFINE FUNCTION fn::add_one($x: int) {\nRETURN $x + 1;\n} PERMISSIONS FULL;",
+    );
+}
+
+/// A record user may call a `PERMISSIONS FULL` function, and calling a `PERMISSIONS NONE` one is
+/// refused.
+#[tokio::test]
+async fn permissions_decide_what_a_record_user_calls() {
+    let (db, guard) = db().await;
+    for definition in [
+        add_one("open").permissions_full(),
+        add_one("closed").permissions_none(),
+    ] {
+        definition.run(&db).await.expect("defined");
+    }
+    let user = umbriel_tests::support::statements::record_user(&db, &guard, "Alice").await;
+    let result: i64 = read(&user, "RETURN fn::open(41);").await;
+    assert_eq!(result, 42);
+    assert!(
+        !succeeds(&user, "RETURN fn::closed(41);").await,
+        "PERMISSIONS NONE refuses the call"
+    );
+}
+
+#[test]
+fn a_definition_without_a_body_fails_to_render() {
+    assert_render_error(&define_function("add_one"), "needs a body");
+}
+
+/// SurrealDB checks the returned value against the declared kind.
+#[tokio::test]
+async fn a_return_kind_is_enforced() {
+    let (db, _guard) = db().await;
+    add_one("add_one")
+        .returns(Kind::String)
+        .run(&db)
+        .await
+        .expect("the function is defined");
+    assert!(!succeeds(&db, "RETURN fn::add_one(41);").await);
+    add_one("add_one")
+        .returns(Kind::Int)
+        .overwrite()
+        .run(&db)
+        .await
+        .expect("the function is redefined");
+    let result: i64 = read(&db, "RETURN fn::add_one(41);").await;
+    assert_eq!(result, 42);
+}
+
+#[test]
 fn hostile_names_fail_without_being_written() {
     for hostile in HOSTILE {
         let define = add_one(hostile);

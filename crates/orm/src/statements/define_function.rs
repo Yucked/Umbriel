@@ -2,7 +2,11 @@ use surrealdb::types::Kind;
 
 use crate::{Block, Param, Renderer, render::push_function_path};
 
-use super::{DefineOptions, Statement, impl_define_options, impl_definition};
+use super::{
+    DefineOptions, Statement,
+    for_permission::{PermissionValue, impl_permissions},
+    impl_define_options, impl_definition,
+};
 
 /// Represents a surrealdb define function statement argument
 #[derive(Debug, Clone)]
@@ -18,8 +22,10 @@ pub struct FunctionArgument {
 pub struct DefineFunctionStatement {
     name: String,
     args: Vec<FunctionArgument>,
+    returns: Option<Kind>,
     body: Option<Block>,
     options: DefineOptions,
+    permissions: Option<PermissionValue>,
 }
 
 impl DefineFunctionStatement {
@@ -37,7 +43,14 @@ impl DefineFunctionStatement {
         self
     }
 
-    /// Sets the body of the function.
+    /// `-> kind`: the kind the function returns. SurrealDB checks the returned value against it
+    /// and fails the call when it does not match.
+    pub fn returns(mut self, kind: Kind) -> Self {
+        self.returns = Some(kind);
+        self
+    }
+
+    /// Sets the body of the function. A definition without one fails when the query is rendered.
     ///
     /// The body runs inside the calling statement's transaction. `BEGIN`, `COMMIT` and `CANCEL`
     /// are transaction statements only at the top level of a query: SurrealDB 3.3.4 accepts them
@@ -66,8 +79,10 @@ pub fn define_function(name: impl Into<String>) -> DefineFunctionStatement {
     DefineFunctionStatement {
         name: name.into(),
         args: vec![],
+        returns: None,
         body: None,
         options: DefineOptions::default(),
+        permissions: None,
     }
 }
 
@@ -89,13 +104,22 @@ impl Statement for DefineFunctionStatement {
             return;
         }
         push_arguments(out, &self.args);
-        out.push_str(" ");
-        if let Some(body) = &self.body {
-            out.push(body);
+        if let Some(kind) = &self.returns {
+            out.push_str(" -> ").push(kind);
         }
+        out.push_str(" ");
+        let Some(body) = &self.body else {
+            out.push_error("DEFINE FUNCTION needs a body: call `body`");
+            return;
+        };
+        out.push(body);
         self.options.render_comment(out);
+        if let Some(permissions) = &self.permissions {
+            out.push(permissions);
+        }
     }
 }
 
+impl_permissions!(single: DefineFunctionStatement);
 impl_define_options!(DefineFunctionStatement);
 impl_definition!(DefineFunctionStatement);

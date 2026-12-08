@@ -22,6 +22,46 @@ mod definitions {
         };
     });
 
+    define_function!(tripled(amount: int) -> int {
+        return amount.multiply(3);
+    });
+
+    define_function!(labels(names: array<string>) -> option<array<string>> {
+        return names;
+    });
+
+    /// S22: a declared return kind is written on the definition and types the call's result.
+    #[test]
+    fn a_return_kind_types_the_call() {
+        let definition = tripled_statement().to_debug_sql();
+        assert_eq!(
+            definition,
+            "DEFINE FUNCTION fn::tripled($amount: int) -> int {\nRETURN $amount * 3;\n};"
+        );
+        assert_parses(&definition);
+        let call: umbriel::Function<umbriel::kinds::Int> = tripled!(7);
+        assert_eq!(
+            umbriel::NumberLike::from(call).to_debug_sql(),
+            "fn::tripled(7)"
+        );
+        let definition = labels_statement().to_debug_sql();
+        assert!(
+            definition.contains(") -> none | array<string> {"),
+            "{definition}"
+        );
+        assert_parses(&definition);
+        let _: umbriel::Function<umbriel::kinds::Optional<umbriel::kinds::Array<umbriel::kinds::String>>> =
+            labels_fn(Param::new("names"));
+    }
+
+    #[tokio::test]
+    async fn a_declared_return_kind_runs() {
+        let (db, _guard) = db().await;
+        tripled_statement().run(&db).await.expect("defined");
+        let tripled: Option<i64> = tripled!(7).run(&db).await.expect("ran");
+        assert_eq!(tripled, Some(21));
+    }
+
     #[test]
     fn functions_render_their_definition_and_calls() {
         assert_eq!(

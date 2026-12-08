@@ -1,5 +1,5 @@
 use crate::helpers::get_crate_name;
-use crate::kind::kind_tokens;
+use crate::kind::{kind_marker_tokens, kind_tokens};
 use crate::surql;
 use proc_macro::TokenStream;
 use proc_macro2::TokenTree;
@@ -101,7 +101,19 @@ impl Parse for Argument {
 struct DefineFunctionStatementParser {
     function_name: Ident,
     args: Vec<Argument>,
+    /// `-> kind`, the kind the function returns.
+    returns: Option<FieldTypeParser>,
     body: Body,
+}
+
+/// The tokens before the body's braces, as text: a return kind such as `array<int>`.
+fn parse_until_body(input: ParseStream) -> syn::Result<String> {
+    let mut type_string = String::new();
+    while !input.is_empty() && !input.peek(syn::token::Brace) {
+        let token = input.parse::<TokenTree>()?;
+        type_string.push_str(&token.to_string());
+    }
+    Ok(type_string)
 }
 
 impl Parse for DefineFunctionStatementParser {
@@ -112,11 +124,21 @@ impl Parse for DefineFunctionStatementParser {
         let _ = syn::parenthesized!(args_content in input);
         let parsed_args = args_content.parse_terminated(Argument::parse, Token![,])?;
 
+        let returns = if input.peek(Token![->]) {
+            input.parse::<Token![->]>()?;
+            let span = input.span();
+            let type_string = parse_until_body(input)?;
+            Some(surql::parse_kind(&type_string, span).map(FieldTypeParser)?)
+        } else {
+            None
+        };
+
         let body = input.parse::<Body>()?;
 
         Ok(Self {
             function_name,
             args: parsed_args.into_iter().collect::<Vec<_>>(),
+            returns,
             body,
         })
     }
@@ -127,9 +149,22 @@ impl DefineFunctionStatementParser {
         let Self {
             function_name,
             args,
+            returns,
             body,
         } = self;
         let crate_name = get_crate_name();
+
+        // The declared return kind, on the definition and as the type of the call's result.
+        let (returns_set, result_kind) = match returns {
+            Some(FieldTypeParser(kind)) => {
+                let kind_value = kind_tokens(kind, &crate_name);
+                (
+                    quote!(.returns(#kind_value)),
+                    kind_marker_tokens(kind, &crate_name),
+                )
+            }
+            None => (quote!(), quote!(#crate_name::kinds::Any)),
+        };
 
         // Each argument is a parameter named by the caller: an invalid name, including one using
         // the prefix reserved for bound values, fails compilation at the name.
@@ -171,6 +206,7 @@ impl DefineFunctionStatementParser {
 
                 #crate_name::statements::define_function(stringify!(#function_name))
                 .arguments(::std::vec![#(#args_used),*])
+                #returns_set
                 .body(#body)
             }
         );
@@ -200,13 +236,16 @@ impl DefineFunctionStatementParser {
 
         let exported_function_name = format_ident!("{function_name}_fn");
         let generated_function_def = quote!(
-            pub fn #exported_function_name(#( #function_params ), *) -> #crate_name::Function {
+            pub fn #exported_function_name(#( #function_params ), *)
+                -> #crate_name::Function<#result_kind>
+            {
                 #( #args_converted )*
 
                 #crate_name::Function::__custom(
                     stringify!(#function_name),
                     ::std::vec![#( #crate_name::ValueLike::from(#arg_names) ),*],
                 )
+                .typed::<#result_kind>()
             }
         );
 

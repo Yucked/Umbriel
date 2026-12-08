@@ -102,6 +102,58 @@ pub(crate) fn kind_tokens(kind: &Kind, crate_name: &TokenStream) -> TokenStream 
     }
 }
 
+/// The `kinds` marker for a value of `kind`, as the result type of a typed call: the closest
+/// marker the `kinds` module has, and `kinds::Any` (unchecked) where it has none, such as a
+/// literal, a function kind, or a union of more than two kinds.
+pub(crate) fn kind_marker_tokens(kind: &Kind, crate_name: &TokenStream) -> TokenStream {
+    let kinds = quote!(#crate_name::kinds);
+    let marker = |kind: &Kind| kind_marker_tokens(kind, crate_name);
+    match kind {
+        Kind::Bool => quote!(#kinds::Bool),
+        Kind::Int => quote!(#kinds::Int),
+        Kind::Float => quote!(#kinds::Float),
+        Kind::Decimal => quote!(#kinds::Decimal),
+        Kind::Number => quote!(#kinds::Number),
+        Kind::String => quote!(#kinds::String),
+        Kind::Datetime => quote!(#kinds::Datetime),
+        Kind::Duration => quote!(#kinds::Duration),
+        Kind::Uuid => quote!(#kinds::Uuid),
+        Kind::Bytes => quote!(#kinds::Bytes),
+        Kind::Object => quote!(#kinds::Object),
+        Kind::Regex => quote!(#kinds::Regex),
+        Kind::Range => quote!(#kinds::Range),
+        Kind::Table(_) => quote!(#kinds::Table),
+        Kind::File(_) => quote!(#kinds::File),
+        Kind::Record(_) => quote!(#kinds::Record),
+        Kind::Geometry(geometries) if geometries.as_slice() == [GeometryKind::Point] => {
+            quote!(#kinds::Point)
+        }
+        Kind::Geometry(_) => quote!(#kinds::Geometry),
+        Kind::Array(item, _) => {
+            let item = marker(item);
+            quote!(#kinds::Array<#item>)
+        }
+        Kind::Set(item, _) => {
+            let item = marker(item);
+            quote!(#kinds::Set<#item>)
+        }
+        Kind::Either(variants) => match variants.as_slice() {
+            [Kind::None, other] | [other, Kind::None] => {
+                let other = marker(other);
+                quote!(#kinds::Optional<#other>)
+            }
+            [first, second] => {
+                let (first, second) = (marker(first), marker(second));
+                quote!(#kinds::Either<#first, #second>)
+            }
+            _ => quote!(#kinds::Any),
+        },
+        Kind::Any | Kind::None | Kind::Null | Kind::Function(..) | Kind::Literal(_) => {
+            quote!(#kinds::Any)
+        }
+    }
+}
+
 fn literal_tokens(literal: &KindLiteral, crate_name: &TokenStream) -> TokenStream {
     let types = quote!(#crate_name::types);
     match literal {
