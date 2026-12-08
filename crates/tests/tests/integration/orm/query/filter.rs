@@ -31,6 +31,52 @@ fn conditions_group_in_the_order_they_are_chained() {
 }
 
 #[test]
+fn an_empty_filter_adds_nothing_when_combined() {
+    let age = Field::new("age");
+    let empty = umbriel::Filter::default();
+    assert!(empty.is_empty());
+    assert_eq!(
+        empty.clone().and(age.greater_than(18)).to_debug_sql(),
+        "age > 18"
+    );
+    assert_eq!(
+        empty.clone().or(age.greater_than(18)).to_debug_sql(),
+        "age > 18"
+    );
+    assert_eq!(
+        cond(age.greater_than(18)).and(empty.clone()).to_debug_sql(),
+        "age > 18"
+    );
+    assert_eq!(cond(age.greater_than(18)).and(E).to_debug_sql(), "age > 18");
+    assert!(empty.clone().and(empty).is_empty());
+    // A group keeps its parentheses when it becomes the whole filter.
+    let either = cond(age.less_than(5)).or(age.greater_than(90)).parenthesized();
+    assert_eq!(
+        umbriel::Filter::default()
+            .and(either)
+            .and(age.not_equal(50))
+            .to_debug_sql(),
+        "((age < 5) OR (age > 90)) AND (age != 50)"
+    );
+}
+
+#[test]
+fn an_empty_condition_writes_no_where_clause() {
+    let table = Table::new("person");
+    assert_eq!(
+        select(All)
+            .from(table.clone())
+            .where_(umbriel::Filter::default())
+            .to_debug_sql(),
+        "SELECT * FROM person;"
+    );
+    assert_eq!(
+        select(All).from(table).where_(E).to_debug_sql(),
+        "SELECT * FROM person;"
+    );
+}
+
+#[test]
 fn the_cond_macro_builds_the_same_filters() {
     let age = Field::new("age");
     let name = Field::new("name");

@@ -952,7 +952,7 @@ impl<O, C: Cardinality> SelectStatement<O, C> {
     ///                     .or(city.is("Toronto"))
     ///                 );
     pub fn where_(mut self, condition: impl Conditional + Clone) -> Self {
-        self.select.where_ = Some(Filter::new(condition));
+        self.select.where_ = Filter::non_empty(condition);
         self
     }
 

@@ -267,7 +267,7 @@ macro_rules! update_clauses {
         impl<T: Model, R: ReturnMode, C: Cardinality> $statement<T, R, C> {
             /// Adds a condition to the `WHERE` clause of the query.
             pub fn where_(mut self, condition: impl Conditional) -> Self {
-                self.body.where_ = Some(Filter::new(condition));
+                self.body.where_ = Filter::non_empty(condition);
                 self
             }
 

@@ -159,7 +159,17 @@ macro_rules! value_like_from_node {
     };
 }
 
-value_like_from_node!(Alias, Filter);
+value_like_from_node!(Alias);
+
+impl From<Filter> for ValueLike {
+    /// An empty filter stays empty, so combining with it adds nothing.
+    fn from(value: Filter) -> Self {
+        if value.is_empty() {
+            return Self::syntax("");
+        }
+        Self::new(value)
+    }
+}
 
 impl<K: KindOf> From<Function<K>> for ValueLike {
     fn from(value: Function<K>) -> Self {

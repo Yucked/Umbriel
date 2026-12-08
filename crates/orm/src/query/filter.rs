@@ -562,12 +562,36 @@ impl Filter {
         }
     }
 
+    /// Whether the filter renders to nothing, like [`Filter::default`].
+    pub fn is_empty(&self) -> bool {
+        matches!(&*self.node, FilterNode::Condition(condition) if condition.is_empty())
+    }
+
+    /// The condition as a filter, or `None` when it renders to nothing, so a `WHERE` clause is
+    /// left out rather than written empty.
+    pub(crate) fn non_empty(condition: impl Conditional) -> Option<Self> {
+        Some(Self::new(condition)).filter(|filter| !filter.is_empty())
+    }
+
+    /// Combines with an empty operand by keeping the other one, so `Filter::default().and(x)` is
+    /// `x`, not `() AND (x)`.
     fn combine(self, operator: &'static str, filter: impl Conditional) -> Self {
+        let grouped = filter.is_grouped();
+        let right: ValueLike = filter.into();
+        if right.is_empty() {
+            return self;
+        }
+        if self.is_empty() {
+            return Filter {
+                node: Arc::new(FilterNode::Condition(right)),
+                grouped,
+            };
+        }
         Filter {
             node: Arc::new(FilterNode::Combined {
                 left: self,
                 operator,
-                right: filter.into(),
+                right,
             }),
             grouped: false,
         }
