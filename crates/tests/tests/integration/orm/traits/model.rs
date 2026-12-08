@@ -221,7 +221,7 @@ mod record_operations {
         let query = Weapon::count_where(strength.greater_than_or_equal(50));
         assert_eq!(
             query.to_debug_sql(),
-            "SELECT VALUE count FROM (SELECT count(strength >= 50) FROM weapon GROUP ALL);"
+            "SELECT VALUE count FROM (SELECT count() FROM weapon WHERE strength >= 50 GROUP ALL);"
         );
         assert_eq!(query.execute(&db).await.expect("count"), 50);
 
@@ -230,7 +230,7 @@ mod record_operations {
         );
         assert_eq!(
             query.to_debug_sql(),
-            "SELECT VALUE count FROM (SELECT count((strength >= 50) AND (strength < 73)) FROM weapon GROUP ALL);"
+            "SELECT VALUE count FROM (SELECT count() FROM weapon WHERE (strength >= 50) AND (strength < 73) GROUP ALL);"
         );
         assert_eq!(query.execute(&db).await.expect("count"), 23);
 
@@ -270,10 +270,21 @@ mod record_operations {
             .expect("saved");
         let SpaceShipSchema { name, .. } = SpaceShip::schema();
 
-        SpaceShip::delete_where(name.contains("Apollo"))
-            .run(&db)
+        // UMB-023: like SurrealDB's DELETE, it returns nothing unless asked; `RETURN BEFORE`
+        // gives the deleted records.
+        let deleted = SpaceShip::delete_where(name.contains("Apollo"))
+            .return_before()
+            .execute(&db)
             .await
             .expect("deleted");
+        assert_eq!(
+            deleted.into_iter().map(|ship| ship.name).collect::<Vec<_>>(),
+            ["Apollo 11"]
+        );
+        let (): () = SpaceShip::delete_where(name.contains("Apollo"))
+            .execute(&db)
+            .await
+            .expect("nothing left to delete");
 
         let left = SpaceShip::find_where(name.is_not(NONE))
             .execute(&db)
