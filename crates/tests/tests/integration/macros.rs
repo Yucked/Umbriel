@@ -30,6 +30,10 @@ mod definitions {
         return names;
     });
 
+    define_function!(profile(age: int) -> { age: int } | string {
+        return "unknown";
+    });
+
     /// S22: a declared return kind is written on the definition and types the call's result.
     #[test]
     fn a_return_kind_types_the_call() {
@@ -50,8 +54,40 @@ mod definitions {
             "{definition}"
         );
         assert_parses(&definition);
-        let _: umbriel::Function<umbriel::kinds::Optional<umbriel::kinds::Array<umbriel::kinds::String>>> =
-            labels!(Param::new("names"));
+        let _: umbriel::Function<
+            umbriel::kinds::Optional<umbriel::kinds::Array<umbriel::kinds::String>>,
+        > = labels!(Param::new("names"));
+    }
+
+    /// A return kind may hold braces of its own: an object literal in a union.
+    #[test]
+    fn a_return_kind_may_be_an_object_literal() {
+        let definition = profile_statement().to_debug_sql();
+        assert!(
+            definition.starts_with("DEFINE FUNCTION fn::profile($age: int) -> {"),
+            "{definition}"
+        );
+        assert!(definition.contains("| string {"), "{definition}");
+        assert_parses(&definition);
+    }
+
+    /// Trailing optional arguments can be left out of a call; one given as `None` before a given
+    /// argument keeps its position as `NONE`.
+    #[tokio::test]
+    async fn trailing_optional_arguments_can_be_left_out() {
+        assert_eq!(
+            ship_named!("Apollo").to_debug_sql(),
+            "fn::ship_named('Apollo')"
+        );
+        let (db, _guard) = db().await;
+        ship_named_statement().run(&db).await.expect("defined");
+        let omitted: Option<String> = ship_named!("Apollo").run(&db).await.expect("ran");
+        assert_eq!(omitted, None);
+        let given: Option<String> = ship_named!("Apollo", Some(umbriel::ValueLike::from("Gemini")))
+            .run(&db)
+            .await
+            .expect("ran");
+        assert_eq!(given.as_deref(), Some("Gemini"));
     }
 
     #[tokio::test]
@@ -90,7 +126,7 @@ mod definitions {
         assert_parses(&definition);
         assert_eq!(
             ship_named!("Apollo", None::<umbriel::ValueLike>).to_debug_sql(),
-            "fn::ship_named('Apollo', NONE)"
+            "fn::ship_named('Apollo')"
         );
     }
 
