@@ -249,7 +249,9 @@ impl<K: KindOf> Render for Function<K> {
                      strings and comments",
                 );
             }
-            out.push_str(" ").push_raw(body);
+            // Not raw text: a body that is one closed block is JavaScript throughout, so it cannot
+            // name a SurrealQL parameter, and the call's arguments stay bound.
+            out.push_str(" ").push_str(body);
         }
     }
 }

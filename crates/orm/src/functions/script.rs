@@ -6,10 +6,10 @@ use crate::{Function, ValueLike};
 /// `function(args) body`: embedded JavaScript, called with `args`, which the body reads as
 /// `arguments`. The result is untyped; [`Function::typed`] gives it the kind the script returns.
 ///
-/// The body is written verbatim, so it counts as raw text: a query holding it may bind no values
-/// (see [`Raw`](crate::Raw)). It must be one `{ … }` block, whose braces balance outside strings
-/// and comments as SurrealDB reads them; otherwise rendering fails, so the body cannot close the
-/// function and continue as SurrealQL.
+/// The body is written verbatim. It must be one `{ … }` block, whose braces balance outside
+/// strings and comments as SurrealDB reads them; otherwise rendering fails, so the body cannot
+/// close the function and continue as SurrealQL. Inside the block it is JavaScript, so it is not
+/// raw SurrealQL, and the arguments are bound like any other values.
 pub fn function_fn<T: Into<ValueLike>>(args: Vec<T>, body: impl Into<String>) -> Function {
     Function::script(body.into()).args(args)
 }

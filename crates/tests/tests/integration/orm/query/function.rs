@@ -225,48 +225,67 @@ fn script_typed_result() {
 /// cannot continue as SurrealQL.
 #[test]
 fn a_script_body_must_be_one_block() {
-    let script = |body: &str| umbriel::functions::function_fn(vec![Field::new("score")], body);
-    for body in [
-        "{ return 1; }",
-        "{ if (arguments[0]) { return '}'; } return \"{\"; }",
-        "{ return `}`; // }\n }",
-        "{ /* } */ return 1; }",
-        "  { return 1; }  ",
-    ] {
+    for body in ACCEPTED_BODIES {
         let rendered = script(body).to_query();
         assert!(rendered.is_ok(), "{body}: {rendered:?}");
     }
-    for body in [
-        "return 1;",
-        "{ return 1; }; DELETE user; function() { return 2; }",
-        "{ return 1; } }",
-        "{ return 1;",
-        "{ return '}; }",
-        "{ return 1; /* }",
-        "{ return 1; // }",
-        "",
-    ] {
+    for body in REFUSED_BODIES {
         assert_render_error(&script(body), "one `{ … }` block");
     }
 }
 
-/// The body is caller-written text, so a query holding it binds no values.
+/// Script bodies the check accepts.
+const ACCEPTED_BODIES: [&str; 6] = [
+    "{ return 1; }",
+    "{ if (arguments[0]) { return '}'; } return \"{\"; }",
+    "{ return `}`; // }\n }",
+    "{ /* } */ return 1; }",
+    "{ return 'it\\'s }'; }",
+    "  { return 1; }  ",
+];
+
+/// Script bodies the check refuses.
+const REFUSED_BODIES: [&str; 8] = [
+    "return 1;",
+    "{ return 1; }; DELETE user; function() { return 2; }",
+    "{ return 1; } }",
+    "{ return 1;",
+    "{ return '}; }",
+    "{ return 1; /* }",
+    "{ return 1; // }",
+    "",
+];
+
+fn script(body: &str) -> umbriel::Function {
+    umbriel::functions::function_fn(vec![Field::new("score")], body)
+}
+
+/// The check agrees with SurrealDB's parser: inside an array, a body that closes the function
+/// early or leaves a brace open cannot parse, so a body parses there exactly when it is accepted.
 #[test]
-fn a_script_body_is_raw_text() {
-    let error = function!((21), "{ return arguments[0] * 2; }")
+fn the_script_body_check_agrees_with_the_parser() {
+    for (bodies, accepted) in [
+        (ACCEPTED_BODIES.as_slice(), true),
+        (REFUSED_BODIES.as_slice(), false),
+    ] {
+        for body in bodies {
+            let sql = format!("RETURN [function() {body}];");
+            assert_eq!(
+                surrealdb_syn::parse(&sql).is_ok(),
+                accepted,
+                "the parser and the check disagree on `{sql}`"
+            );
+        }
+    }
+}
+
+/// A checked body is not raw text, so literal arguments stay bound.
+#[test]
+fn a_script_call_binds_its_arguments() {
+    let query = function!((21), "{ return arguments[0] * 2; }")
         .to_query()
-        .expect_err("bound value beside raw text");
-    assert!(
-        error
-            .to_string()
-            .contains("raw SurrealQL cannot share a query"),
-        "{error}"
-    );
-    assert!(
-        function!((Field::new("score")), "{ return arguments[0] * 2; }")
-            .to_query()
-            .is_ok()
-    );
+        .expect("renders");
+    assert_eq!(query.sql(), "function($_p0) { return arguments[0] * 2; }");
 }
 
 fn doubled() -> umbriel::Function<kinds::Int> {
@@ -278,6 +297,8 @@ fn doubled() -> umbriel::Function<kinds::Int> {
 async fn script_runs() {
     let (db, _guard) = db().await;
     holds(&db, &doubled(), "42").await;
+    // Through `Function::run`, with the argument bound.
+    assert_eq!(bound::<i64, _>(&db, &doubled()).await, Some(42));
     holds(
         &db,
         &function!(
