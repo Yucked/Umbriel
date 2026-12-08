@@ -1,16 +1,30 @@
 //! USE (`orm/src/statements/use_.rs`): the typed `UseResult` of a `USE` in a chain (#29, Q33),
 //! the selection lasting for its request only, and the #12 verification of `USE DEFAULT`, which
-//! the 3.3.4 parser accepts (`parser/stmt/mod.rs`) but the docs do not list. `USE DEFAULT` has no
-//! builder; #29 deferred it.
+//! the 3.3.4 parser accepts (`parser/stmt/mod.rs`) but the docs do not list, built with
+//! `use_default`.
 
 use std::collections::BTreeMap;
 
 use surrealdb::types::Value;
 use umbriel::{
     Raw, Runnable, chain,
-    statements::{UseResult, use_},
+    statements::{UseResult, use_, use_default},
 };
 use umbriel_tests::*;
+
+#[test]
+fn use_default_takes_no_names() {
+    assert_sql(&use_default(), "USE DEFAULT;");
+    assert_parses("USE DEFAULT;");
+    assert_render_error(
+        &use_default().namespace("sales"),
+        "USE DEFAULT takes no namespace or database",
+    );
+    assert_render_error(
+        &use_default().database("sales"),
+        "USE DEFAULT takes no namespace or database",
+    );
+}
 
 #[tokio::test]
 async fn each_use_returns_its_selection_for_the_request_only() {
@@ -51,7 +65,8 @@ async fn each_use_returns_its_selection_for_the_request_only() {
 #[tokio::test]
 async fn use_default_returns_the_selection_it_ends_with() {
     let (db, guard) = db().await;
-    let mut results = Raw::new("USE DEFAULT; RETURN [session::ns(), session::db()];")
+    let mut results = chain(use_default())
+        .chain(Raw::new("RETURN [session::ns(), session::db()];"))
         .run(&db)
         .await
         .expect("USE DEFAULT runs");

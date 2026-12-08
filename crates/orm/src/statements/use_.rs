@@ -45,11 +45,31 @@ pub fn use_() -> UseStatement {
     UseStatement::default()
 }
 
+/// `USE DEFAULT`: selects the namespace and database that `DEFINE CONFIG DEFAULT` names, for the
+/// rest of the request, and returns the selection like any `USE` (see [`UseResult`]). SurrealDB
+/// 3.3.4 parses it although its documentation does not list it.
+///
+/// ```rust
+/// use umbriel::{*, statements::use_default};
+///
+/// assert_eq!(use_default().to_debug_sql(), "USE DEFAULT;");
+/// // A namespace or database beside it fails to render.
+/// assert!(use_default().database("test").to_query().is_err());
+/// ```
+pub fn use_default() -> UseStatement {
+    UseStatement {
+        default: true,
+        ..UseStatement::default()
+    }
+}
+
 /// Use statement builder
-#[derive(Default, Clone)]
+#[derive(Debug, Default, Clone)]
 pub struct UseStatement {
     namespace: Option<Namespace>,
     database: Option<Database>,
+    /// `USE DEFAULT`, which takes neither.
+    default: bool,
 }
 
 impl UseStatement {
@@ -68,6 +88,13 @@ impl UseStatement {
 
 impl Statement for UseStatement {
     fn render_body(&self, out: &mut Renderer) {
+        if self.default {
+            out.push_str("USE DEFAULT");
+            if self.namespace.is_some() || self.database.is_some() {
+                out.push_error("USE DEFAULT takes no namespace or database");
+            }
+            return;
+        }
         // SurrealQL takes the namespace first: `USE NS … DB …`.
         out.push_str("USE");
         if let Some(namespace) = &self.namespace {
