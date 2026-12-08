@@ -24,6 +24,26 @@ fn link_steps() {
 }
 
 #[test]
+fn a_link_step_given_a_parameter_or_subquery_keeps_the_field() {
+    let student = Student::schema();
+    let position = Field::from(student.semesterCourses(Param::new("position")).title);
+    assert_eq!(position.to_debug_sql(), "semesterCourses[$position].title");
+    assert_parses(&format!("SELECT {} FROM student;", position.to_debug_sql()));
+    let first = Field::from(
+        student
+            .semesterCourses(select_value(Field::new("rank")).from(Table::new("ranking")))
+            .title,
+    );
+    let first = first.to_debug_sql();
+    assert!(
+        first.starts_with("semesterCourses[(SELECT VALUE rank FROM ranking"),
+        "{first}"
+    );
+    assert!(first.ends_with(")].title"), "{first}");
+    assert_parses(&format!("SELECT {first} FROM student;"));
+}
+
+#[test]
 fn graph_steps() {
     let likes = Table::new("likes");
     let reads = Table::new("reads");

@@ -141,8 +141,14 @@ impl Clause {
                 let ids = Checked::new(ValueLike::value(ids), error);
                 parts.push(records(Fragment::new(ids), known));
             }
-            ClauseType::Param(param) => parts.push(target(Fragment::new(param))),
-            ClauseType::Subquery(subquery) => parts.push(target(subquery.into_fragment())),
+            // On a field, a parameter or subquery selects within it (`field[$param]`); elsewhere
+            // it replaces the step.
+            ClauseType::Param(param) if !matches!(name, Some(ClauseName::Field(_))) => {
+                parts.push(target(Fragment::new(param)));
+            }
+            ClauseType::Subquery(subquery) if !matches!(name, Some(ClauseName::Field(_))) => {
+                parts.push(target(subquery.into_fragment()));
+            }
             ClauseType::AnyEdgeFilter(filter) => {
                 let mut tables = match name {
                     Some(ClauseName::Table(table, _)) => vec![table],
@@ -169,6 +175,10 @@ impl Clause {
                     ClauseType::Last => parts.push(IdiomPart::Last),
                     ClauseType::Index(index) => parts.push(IdiomPart::Index(index.0)),
                     ClauseType::Where(filter) => parts.push(IdiomPart::Where(filter)),
+                    ClauseType::Param(param) => parts.push(IdiomPart::Index(param.into())),
+                    ClauseType::Subquery(subquery) => {
+                        parts.push(IdiomPart::Index(subquery.into()));
+                    }
                     _ => {}
                 }
             }
@@ -518,7 +528,7 @@ pub struct AnyEdgeFilter {
 impl AnyEdgeFilter {
     /// Creates a WHERE condition for one or more edges; see [`any_other_edges`] for an example.
     pub fn where_(mut self, condition: impl Conditional) -> Self {
-        self.condition = Some(Filter::new(condition));
+        self.condition = Filter::non_empty(condition);
         self
     }
 }
