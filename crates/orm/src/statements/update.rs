@@ -245,9 +245,7 @@ impl UpdateBody {
         out.push(&self.target)
             .push(&self.index_hint)
             .push(&self.data);
-        if let Some(condition) = &self.where_ {
-            out.push_str(" WHERE ").push(condition);
-        }
+        Filter::push_write_where(out, self.where_.as_ref());
     }
 
     /// Writes `[TIMEOUT …]`, after the return clause.
@@ -267,7 +265,7 @@ macro_rules! update_clauses {
         impl<T: Model, R: ReturnMode, C: Cardinality> $statement<T, R, C> {
             /// Adds a condition to the `WHERE` clause of the query.
             pub fn where_(mut self, condition: impl Conditional) -> Self {
-                self.body.where_ = Filter::non_empty(condition);
+                self.body.where_ = Some(Filter::new(condition));
                 self
             }
 

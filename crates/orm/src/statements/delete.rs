@@ -112,7 +112,7 @@ impl<T: Model, R: ReturnMode, C: Cardinality> DeleteStatement<T, R, C> {
     /// );
     /// ```
     pub fn where_(mut self, condition: impl Conditional) -> Self {
-        self.body.where_ = Filter::non_empty(condition);
+        self.body.where_ = Some(Filter::new(condition));
         self
     }
 
@@ -165,9 +165,7 @@ impl<T: Model, R: ReturnMode, C: Cardinality> Statement for DeleteStatement<T, R
         }
         out.push(&self.body.target).push(&self.body.index_hint);
 
-        if let Some(condition) = &self.body.where_ {
-            out.push_str(" WHERE ").push(condition);
-        }
+        Filter::push_write_where(out, self.body.where_.as_ref());
 
         self.mode.render(out);
 

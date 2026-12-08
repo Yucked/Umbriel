@@ -63,6 +63,30 @@ fn targets_outside_the_models_table_are_rejected() {
     );
 }
 
+/// An explicit empty condition is refused rather than dropped, which would write every record. The
+/// clause is shared with UPSERT, so it is refused there too.
+#[test]
+fn an_empty_condition_is_refused() {
+    let org = Organization::schema();
+    let empty = "the WHERE condition of a write is empty";
+    assert_render_error(
+        &update::<Organization>(Organization::table())
+            .set(org.age.equal_to(1u8))
+            .where_(umbriel::Filter::default()),
+        empty,
+    );
+    assert_render_error(
+        &umbriel::statements::upsert::<Organization>(Organization::table())
+            .set(org.age.equal_to(1u8))
+            .where_(E),
+        empty,
+    );
+    assert_sql(
+        &update::<Organization>(Organization::table()).set(org.age.equal_to(1u8)),
+        "UPDATE organization SET age = 1;",
+    );
+}
+
 #[test]
 fn content_merge_replace_and_patch() {
     let acme = Organization::id("acme");

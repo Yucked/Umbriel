@@ -39,6 +39,29 @@ fn targets_clauses_and_options() {
     );
 }
 
+/// An explicit empty condition is refused rather than dropped, which would delete every record;
+/// leaving out `where_` still targets the whole table.
+#[test]
+fn an_empty_condition_is_refused() {
+    let empty = "the WHERE condition of a write is empty";
+    assert_render_error(
+        &delete::<Organization>(Organization::table()).where_(umbriel::Filter::default()),
+        empty,
+    );
+    assert_render_error(
+        &delete::<Organization>(Organization::table()).where_(E),
+        empty,
+    );
+    assert_render_error(
+        &Organization::delete_where(umbriel::Filter::default()),
+        empty,
+    );
+    assert_sql(
+        &delete::<Organization>(Organization::table()),
+        "DELETE organization;",
+    );
+}
+
 #[tokio::test]
 async fn delete_returns_nothing_by_default_and_only_before_or_diff_on_request() {
     let (db, _guard) = db().await;
