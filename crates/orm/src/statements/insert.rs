@@ -46,6 +46,9 @@ use super::{
 ///      (31, user:bob, 'Bob') RETURN NONE;"
 /// );
 ///
+/// // An empty list is an error, since `INSERT INTO user () VALUES` does not parse.
+/// assert!(insert(Vec::<User>::new()).to_query().is_err());
+///
 /// // Copies the records another query selects.
 /// let adults = select(All).from(Table::from("person")).where_(Field::new("age").greater_than(18));
 /// assert_eq!(
@@ -350,6 +353,10 @@ impl<T: Model, R: ReturnMode, C: Cardinality> Statement for InsertStatement<T, R
             } => {
                 for error in errors {
                     out.push_error(error.as_str());
+                }
+                // `INSERT INTO t () VALUES` does not parse.
+                if rows.is_empty() {
+                    out.push_error("an INSERT statement needs at least one record");
                 }
                 if let Some(id_column) = fields.iter().position(|field| field == "id") {
                     for row in rows {

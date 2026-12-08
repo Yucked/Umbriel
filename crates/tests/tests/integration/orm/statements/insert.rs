@@ -3,6 +3,15 @@
 
 use umbriel_tests::{support::statements::*, *};
 
+/// UMB-021: no records is a render error rather than SurrealQL that does not parse.
+#[test]
+fn an_insert_of_no_records_fails_to_render() {
+    assert_render_error(
+        &insert(Vec::<SpaceShip>::new()),
+        "an INSERT statement needs at least one record",
+    );
+}
+
 #[test]
 fn records_become_rows_over_their_sorted_fields() {
     let query = insert(space_ship("apollo", "Apollo"))
