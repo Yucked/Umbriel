@@ -69,6 +69,7 @@ mod definitions {
         );
         assert!(definition.contains("| string {"), "{definition}");
         assert_parses(&definition);
+        assert_eq!(profile!(30).to_debug_sql(), "fn::profile(30)");
     }
 
     /// Trailing optional arguments can be left out of a call; one given as `None` before a given
@@ -80,6 +81,11 @@ mod definitions {
             "fn::ship_named('Apollo')"
         );
         let (db, _guard) = db().await;
+        // The body reads `space_ship`, and SurrealDB 3 refuses a read from an undefined table.
+        SpaceShip::define_table()
+            .run(&db)
+            .await
+            .expect("table defined");
         ship_named_statement().run(&db).await.expect("defined");
         let omitted: Option<String> = ship_named!("Apollo").run(&db).await.expect("ran");
         assert_eq!(omitted, None);
