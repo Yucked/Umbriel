@@ -38,6 +38,8 @@ pub struct Renderer {
     /// Whether caller-written SurrealQL is part of the query. Such text could name a generated
     /// parameter, so a query holding it may bind no values.
     raw: bool,
+    /// Whether a transaction is being written, so one inside it can be refused.
+    in_transaction: bool,
 }
 
 impl Renderer {
@@ -49,7 +51,20 @@ impl Renderer {
             mode,
             errors: vec![],
             raw: false,
+            in_transaction: false,
         }
+    }
+
+    /// Writes a transaction through `write`. SurrealDB refuses a `BEGIN` inside a transaction, so
+    /// a transaction written inside another, through a chain, block or statement, fails the query.
+    pub(crate) fn push_transaction(&mut self, write: impl FnOnce(&mut Self)) -> &mut Self {
+        if self.in_transaction {
+            self.push_error("a transaction cannot contain another transaction");
+        }
+        let outer = std::mem::replace(&mut self.in_transaction, true);
+        write(self);
+        self.in_transaction = outer;
+        self
     }
 
     /// Appends SurrealQL syntax. Never pass caller data here; values go through `push_value`.
@@ -182,11 +197,12 @@ impl Renderer {
     }
 }
 
-/// Renders `node` with its values inline, returning the text and the errors found in it.
-pub(crate) fn render_inline(node: &(impl Render + ?Sized)) -> (String, Vec<String>) {
+/// Renders `node` with its values inline, returning the text, the errors found in it, and whether
+/// it contains caller-written raw text.
+pub(crate) fn render_inline(node: &(impl Render + ?Sized)) -> (String, Vec<String>, bool) {
     let mut renderer = Renderer::new(Mode::Inline);
     node.render(&mut renderer);
-    (renderer.sql, renderer.errors)
+    (renderer.sql, renderer.errors, renderer.raw)
 }
 
 /// A rendered query: SurrealQL text and the variables its parameters refer to.
