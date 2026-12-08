@@ -235,17 +235,24 @@ fn a_script_body_must_be_one_block() {
 }
 
 /// Script bodies the check accepts.
-const ACCEPTED_BODIES: [&str; 6] = [
+const ACCEPTED_BODIES: [&str; 9] = [
     "{ return 1; }",
     "{ if (arguments[0]) { return '}'; } return \"{\"; }",
     "{ return `}`; // }\n }",
     "{ /* } */ return 1; }",
     "{ return 'it\\'s }'; }",
     "  { return 1; }  ",
+    // A line comment ends at any JavaScript line terminator.
+    "{ return 1; // }\r}",
+    "{ return 1; // }\u{2028}}",
+    "{ return '\u{e9}}'; /** } **/ }",
 ];
 
 /// Script bodies the check refuses.
-const REFUSED_BODIES: [&str; 8] = [
+const REFUSED_BODIES: [&str; 10] = [
+    // The comment ends at the carriage return, so the brace after it closes the function.
+    "{ // x\r } ; DELETE user; function() { //\n }",
+    "{ // x\u{2029} } ; DELETE user; function() { //\n }",
     "return 1;",
     "{ return 1; }; DELETE user; function() { return 2; }",
     "{ return 1; } }",
@@ -260,21 +267,40 @@ fn script(body: &str) -> umbriel::Function {
     umbriel::functions::function_fn(vec![Field::new("score")], body)
 }
 
-/// The check agrees with SurrealDB's parser: inside an array, a body that closes the function
-/// early or leaves a brace open cannot parse, so a body parses there exactly when it is accepted.
+/// Whether SurrealDB's own script lexer, the one its parser runs after `function(args)`, reads
+/// `body` as one block that ends at the body's last character. SurrealDB's parser 3.3.4.
+fn lexer_reads_one_block(body: &str) -> bool {
+    use surrealdb_syn::{
+        lexer::{Lexer, compound::javascript},
+        token::{Delim, TokenKind},
+    };
+    let body = body.trim();
+    let mut lexer = Lexer::new(body.as_bytes());
+    let start = lexer.next_token();
+    start.kind == TokenKind::OpenDelim(Delim::Brace)
+        && lexer.lex_compound(start, javascript).is_ok()
+        && lexer.assert_finished().is_ok()
+}
+
+/// The check agrees with SurrealDB's script lexer on where the body ends: a body is accepted
+/// exactly when the lexer's block ends at its last character, so nothing after it is read as
+/// SurrealQL. An accepted body also parses as one call expression.
 #[test]
-fn the_script_body_check_agrees_with_the_parser() {
+fn the_script_body_check_agrees_with_the_lexer() {
     for (bodies, accepted) in [
         (ACCEPTED_BODIES.as_slice(), true),
         (REFUSED_BODIES.as_slice(), false),
     ] {
         for body in bodies {
-            let sql = format!("RETURN [function() {body}];");
             assert_eq!(
-                surrealdb_syn::parse(&sql).is_ok(),
+                lexer_reads_one_block(body),
                 accepted,
-                "the parser and the check disagree on `{sql}`"
+                "the lexer and the check disagree on {body:?}"
             );
+            if accepted {
+                let call = format!("function() {body}");
+                assert!(surrealdb_syn::expr(&call).is_ok(), "{call:?}");
+            }
         }
     }
 }

@@ -14,68 +14,71 @@ pub fn function_fn<T: Into<ValueLike>>(args: Vec<T>, body: impl Into<String>) ->
     Function::script(body.into()).args(args)
 }
 
+/// The characters that end a `//` comment in a script body, as SurrealDB's lexer reads it: line
+/// feed, carriage return, and the line and paragraph separators.
+const LINE_TERMINATORS: [char; 4] = ['\n', '\r', '\u{2028}', '\u{2029}'];
+
 /// Whether `body` is one `{ … }` block, read as SurrealDB's lexer reads a script body: braces
-/// count outside `'`, `"` and `` ` `` strings (with `\` escapes) and `//` and `/* */` comments, and
-/// the brace that closes the first one must be the body's last character.
+/// count outside `'`, `"` and `` ` `` strings (with `\` escapes), `//` comments (up to a line
+/// terminator) and `/* */` comments, and the brace that closes the first one must be the body's
+/// last character.
 pub(crate) fn is_one_block(body: &str) -> bool {
     let body = body.trim();
-    let mut bytes = body.bytes().enumerate();
-    if bytes.next().map(|(_, byte)| byte) != Some(b'{') {
+    let mut chars = body.char_indices().peekable();
+    if chars.next().map(|(_, char)| char) != Some('{') {
         return false;
     }
     let mut depth = 1usize;
-    while let Some((index, byte)) = bytes.next() {
-        match byte {
-            b'\'' | b'"' | b'`' => {
-                if !skip_string(&mut bytes, byte) {
-                    return false;
-                }
+    while let Some((index, char)) = chars.next() {
+        let closed = match char {
+            '\'' | '"' | '`' => skip_string(&mut chars, char),
+            '/' => match chars.next_if(|&(_, next)| next == '/' || next == '*') {
+                Some((_, '/')) => chars.any(|(_, char)| LINE_TERMINATORS.contains(&char)),
+                Some(_) => skip_block_comment(&mut chars),
+                None => true,
+            },
+            '{' => {
+                depth += 1;
+                true
             }
-            b'/' if body.as_bytes().get(index + 1) == Some(&b'/') => {
-                if !bytes.any(|(_, byte)| byte == b'\n') {
-                    return false;
-                }
-            }
-            b'/' if body.as_bytes().get(index + 1) == Some(&b'*') => {
-                bytes.next();
-                if !skip_block_comment(&mut bytes) {
-                    return false;
-                }
-            }
-            b'{' => depth += 1,
-            b'}' => {
+            '}' => {
                 depth -= 1;
                 if depth == 0 {
                     return index + 1 == body.len();
                 }
+                true
             }
-            _ => {}
+            _ => true,
+        };
+        // A string or comment the body never closes leaves the block open.
+        if !closed {
+            return false;
         }
     }
     false
 }
 
 /// Skips a string up to its closing `quote`; false when it never closes.
-fn skip_string(bytes: &mut impl Iterator<Item = (usize, u8)>, quote: u8) -> bool {
-    while let Some((_, byte)) = bytes.next() {
-        if byte == quote {
+fn skip_string(chars: &mut impl Iterator<Item = (usize, char)>, quote: char) -> bool {
+    while let Some((_, char)) = chars.next() {
+        if char == quote {
             return true;
         }
-        if byte == b'\\' {
-            bytes.next();
+        if char == '\\' {
+            chars.next();
         }
     }
     false
 }
 
 /// Skips a `/* … */` comment after its opening; false when it never closes.
-fn skip_block_comment(bytes: &mut impl Iterator<Item = (usize, u8)>) -> bool {
+fn skip_block_comment(chars: &mut impl Iterator<Item = (usize, char)>) -> bool {
     let mut star = false;
-    for (_, byte) in bytes {
-        if star && byte == b'/' {
+    for (_, char) in chars {
+        if star && char == '/' {
             return true;
         }
-        star = byte == b'*';
+        star = char == '*';
     }
     false
 }
