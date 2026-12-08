@@ -659,7 +659,7 @@ fn alter_sequence_timeout(
 /// `statement` rendered, or [`MigrationError::InvalidStatement`] with the errors rendering it
 /// found.
 fn rendered(key: &ResourceKey, statement: &impl Render) -> MigrationResult<String> {
-    let (sql, errors) = render_inline(statement);
+    let (sql, errors, _) = render_inline(statement);
     if !errors.is_empty() {
         return Err(MigrationError::InvalidStatement {
             key: key.clone(),

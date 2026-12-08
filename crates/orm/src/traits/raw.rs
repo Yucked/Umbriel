@@ -12,6 +12,9 @@ pub struct Raw {
     text: String,
     /// Errors of the node a definition was rendered from; they surface when the text is run.
     errors: Vec<String>,
+    /// Whether the text holds caller-written SurrealQL. Only such text may name the generated
+    /// parameters of bound values; a definition Umbriel rendered inline names none.
+    caller_written: bool,
 }
 
 impl Raw {
@@ -20,15 +23,21 @@ impl Raw {
         Self {
             text: query.into(),
             errors: vec![],
+            caller_written: true,
         }
     }
 
     /// A definition rendered with its values inline, keeping any errors found while building it so
-    /// they fail the query the text later runs in.
+    /// they fail the query the text later runs in. It counts as raw text only when the definition
+    /// itself contains some, so it can share a query with bound values otherwise.
     #[doc(hidden)]
     pub fn inline(definition: &(impl Render + ?Sized)) -> Self {
-        let (text, errors) = render_inline(definition);
-        Self { text, errors }
+        let (text, errors, caller_written) = render_inline(definition);
+        Self {
+            text,
+            errors,
+            caller_written,
+        }
     }
 
     /// Returns true if the query is empty.
@@ -47,7 +56,11 @@ impl Render for Raw {
         for error in &self.errors {
             out.push_error(error.as_str());
         }
-        out.push_raw(&self.text);
+        if self.caller_written {
+            out.push_raw(&self.text);
+        } else {
+            out.push_str(&self.text);
+        }
     }
 }
 
