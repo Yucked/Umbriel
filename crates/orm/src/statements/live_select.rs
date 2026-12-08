@@ -74,6 +74,29 @@ pub struct LiveSelectStatement<O> {
     output: PhantomData<fn() -> O>,
 }
 
+// By hand, so `O`, which only names the notifications' type, needs neither trait.
+impl<O> std::fmt::Debug for LiveSelectStatement<O> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveSelectStatement")
+            .field("select", &self.select)
+            .field("only", &self.only)
+            .field("diff", &self.diff)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<O> Clone for LiveSelectStatement<O> {
+    fn clone(&self) -> Self {
+        Self {
+            select: self.select.clone(),
+            only: self.only,
+            diff: self.diff,
+            decode: self.decode,
+            output: PhantomData,
+        }
+    }
+}
+
 impl<O: 'static> LiveSelectStatement<O> {
     /// `LIVE SELECT DIFF`: each notification carries the JSON Patch operations of the change
     /// instead of the record. `DIFF` replaces the projection, so the select's must be `*`.

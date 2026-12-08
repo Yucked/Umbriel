@@ -90,6 +90,7 @@ impl From<u64> for ChangesSince {
 }
 
 /// A `SHOW CHANGES` statement, for a table or the whole database.
+#[derive(Debug, Clone)]
 pub struct ShowChangesStatement {
     table: Option<Table>,
     since: ChangesSince,

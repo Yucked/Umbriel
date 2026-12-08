@@ -39,6 +39,7 @@ pub fn info_for() -> InfoStatementInit {
 }
 
 /// What an `INFO` statement reports on.
+#[derive(Debug, Clone)]
 enum InfoTarget {
     Root,
     Namespace,
@@ -55,6 +56,7 @@ enum InfoTarget {
 }
 
 /// Information statement initialization builder
+#[derive(Debug, Clone, Copy)]
 pub struct InfoStatementInit;
 
 impl InfoStatementInit {
@@ -116,6 +118,28 @@ pub struct InfoStatement<O> {
     structure: bool,
     version: Option<DatetimeLike>,
     output: PhantomData<fn() -> O>,
+}
+
+// By hand, so `O`, which only names the output, needs neither trait.
+impl<O> std::fmt::Debug for InfoStatement<O> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InfoStatement")
+            .field("target", &self.target)
+            .field("structure", &self.structure)
+            .field("version", &self.version)
+            .finish()
+    }
+}
+
+impl<O> Clone for InfoStatement<O> {
+    fn clone(&self) -> Self {
+        Self {
+            target: self.target.clone(),
+            structure: self.structure,
+            version: self.version.clone(),
+            output: PhantomData,
+        }
+    }
 }
 
 impl<O> InfoStatement<O> {

@@ -25,6 +25,7 @@ pub fn sleep(duration: impl Into<Duration>) -> SleepStatement {
 }
 
 /// Sleep statement initialization builder
+#[derive(Debug, Clone)]
 pub struct SleepStatement {
     duration: Duration,
 }
