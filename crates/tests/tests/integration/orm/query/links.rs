@@ -209,6 +209,26 @@ async fn loading_a_link_to_a_missing_record_gives_nothing() {
     assert!(alice.weapon.value().is_none());
 }
 
+/// UMB-024: loading links replaces the projection, so `*` is written once however often it is
+/// called.
+#[test]
+fn load_links_writes_all_fields_once() {
+    let sql = alice()
+        .load_links(Alien::get_link_one_fields())
+        .expect("links")
+        .load_links(Alien::get_link_many_fields())
+        .expect("links")
+        .to_debug_sql();
+    let projections = sql
+        .strip_prefix("SELECT ")
+        .and_then(|rest| rest.split_once(" FROM "))
+        .map(|(projections, _)| projections)
+        .expect("a SELECT");
+    let all = projections.split(", ").filter(|part| *part == "*").count();
+    assert_eq!(all, 1, "{sql}");
+    assert!(projections.starts_with("*, "), "{sql}");
+}
+
 #[test]
 fn load_links_rejects_fields_that_are_not_links() {
     let result = alice().load_links(vec![Field::new("name")]);
