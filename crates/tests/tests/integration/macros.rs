@@ -51,7 +51,7 @@ mod definitions {
         );
         assert_parses(&definition);
         let _: umbriel::Function<umbriel::kinds::Optional<umbriel::kinds::Array<umbriel::kinds::String>>> =
-            labels_fn(Param::new("names"));
+            labels!(Param::new("names"));
     }
 
     #[tokio::test]
