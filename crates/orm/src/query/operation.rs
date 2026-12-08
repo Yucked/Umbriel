@@ -59,10 +59,10 @@ keywords! {
         ContainAny => "CONTAINSANY",
         /// `CONTAINSNONE`
         ContainNone => "CONTAINSNONE",
-        /// `INSIDE`
-        Inside => "INSIDE",
-        /// `NOTINSIDE`
-        NotInside => "NOTINSIDE",
+        /// `IN`, which SurrealDB also spells `INSIDE`
+        Inside => "IN",
+        /// `NOT IN`, which SurrealDB also spells `NOTINSIDE`
+        NotInside => "NOT IN",
         /// `ALLINSIDE`
         AllInside => "ALLINSIDE",
         /// `ANYINSIDE`
@@ -903,7 +903,7 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
         self.operate(Operator::ContainNone, value)
     }
 
-    /// `INSIDE` or `∈` or `IN` Check whether a value is contained within another value.
+    /// `IN` (also spelled `INSIDE` or `∈`): whether the value is contained within another value.
     ///
     /// # Arguments
     ///
@@ -914,7 +914,7 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
     /// ```rust
     /// # use umbriel::*;
     /// # let age = Field::new("age");
-    /// age.inside(10);
+    /// assert_eq!(age.inside(vec![18, 21]).to_debug_sql(), "age IN [18, 21]");
     /// ```
     fn inside<T>(&self, value: T) -> Operation
     where
@@ -923,7 +923,8 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
         self.operate(Operator::Inside, value)
     }
 
-    /// `NOTINSIDE` or `∉` or `NOT IN` Check whether a value is not contained within another value.
+    /// `NOT IN` (also spelled `NOTINSIDE` or `∉`): whether the value is not contained within
+    /// another value.
     ///
     /// # Arguments
     ///
