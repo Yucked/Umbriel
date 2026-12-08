@@ -261,7 +261,8 @@ impl FullTextAnalyzer {
     }
 
     /// Scores with BM25 using the given `k1` and `b` parameters. They are literals of the
-    /// definition, as SurrealDB stores them with the index.
+    /// definition, as SurrealDB stores them with the index; NaN or an infinity fails when the
+    /// statement is rendered.
     pub fn bm25(mut self, k1: f32, b: f32) -> Self {
         self.bm25 = Some((k1, b));
         self
@@ -273,6 +274,11 @@ impl Render for FullTextAnalyzer {
         out.push_str("FULLTEXT ANALYZER ").push(&self.analyzer);
 
         if let Some((k1, b)) = &self.bm25 {
+            for (name, value) in [("k1", k1), ("b", b)] {
+                if !value.is_finite() {
+                    out.push_error(format!("the BM25 parameter {name} = {value} is not finite"));
+                }
+            }
             out.push_str(" BM25(")
                 .push_display(k1)
                 .push_str(", ")

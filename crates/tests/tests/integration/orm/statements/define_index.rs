@@ -4,6 +4,35 @@
 use umbriel::statements::{Distance, VectorType, diskann, hnsw};
 use umbriel_tests::{support::statements::*, *};
 
+/// UMB-027: a float option of an index that is NaN or infinite fails to render.
+#[test]
+fn non_finite_index_options_fail_to_render() {
+    let doc = || define_index("doc_index").on_table(Table::from("doc"));
+    for (k1, b) in [(f32::NAN, 0.75), (1.2, f32::INFINITY), (f32::NEG_INFINITY, 0.75)] {
+        assert_render_error(
+            &doc()
+                .fields(Field::new("content"))
+                .fulltext(fulltext_analyzer("ascii").bm25(k1, b)),
+            "BM25 parameter",
+        );
+    }
+    let embedding = || Field::new("embedding");
+    assert_render_error(
+        &doc()
+            .fields(embedding())
+            .hnsw(hnsw(4).distance(Distance::Minkowski(f64::NAN))),
+        "Minkowski order",
+    );
+    assert_render_error(
+        &doc().fields(embedding()).hnsw(hnsw(4).lm(f64::INFINITY)),
+        "level multiplier",
+    );
+    assert_render_error(
+        &doc().fields(embedding()).diskann(diskann(4).alpha(f64::NAN)),
+        "DiskANN alpha",
+    );
+}
+
 #[test]
 fn index_definitions() {
     let user = Table::from("user");
