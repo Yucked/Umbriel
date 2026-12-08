@@ -50,7 +50,9 @@ fn an_empty_filter_adds_nothing_when_combined() {
     assert_eq!(cond(age.greater_than(18)).and(E).to_debug_sql(), "age > 18");
     assert!(empty.clone().and(empty).is_empty());
     // A group keeps its parentheses when it becomes the whole filter.
-    let either = cond(age.less_than(5)).or(age.greater_than(90)).parenthesized();
+    let either = cond(age.less_than(5))
+        .or(age.greater_than(90))
+        .parenthesized();
     assert_eq!(
         umbriel::Filter::default()
             .and(either)
@@ -58,6 +60,11 @@ fn an_empty_filter_adds_nothing_when_combined() {
             .to_debug_sql(),
         "((age < 5) OR (age > 90)) AND (age != 50)"
     );
+    // An empty filter stays empty when grouped, so it still adds nothing.
+    let grouped = umbriel::Filter::default().parenthesized();
+    assert!(grouped.is_empty());
+    assert_eq!(grouped.to_debug_sql(), "");
+    assert_eq!(grouped.and(age.equal(50)).to_debug_sql(), "age = 50");
 }
 
 #[test]
