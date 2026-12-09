@@ -20,6 +20,7 @@ umbriel = { workspace = true, default-features = false, features = [
     "parse",
     "protocol-http",
     "protocol-ws",
+    "script-calls",
     "test-support",
 ] }
 # The harness bounds every network wait (`time`), removes each test database on a runtime of its

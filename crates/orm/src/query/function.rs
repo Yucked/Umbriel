@@ -56,6 +56,7 @@ enum Callee {
     /// `$param(args)`: a closure held by a parameter.
     Param(Param),
     /// `function(args) body`: embedded JavaScript, written verbatim.
+    #[cfg(feature = "script-calls")]
     Script(Cow<'static, str>),
 }
 
@@ -173,6 +174,7 @@ impl Function<kinds::Any> {
     }
 
     /// `function(args) body`: embedded JavaScript.
+    #[cfg(feature = "script-calls")]
     pub(crate) fn script(body: impl Into<Cow<'static, str>>) -> Self {
         Self::with_callee(Callee::Script(body.into()))
     }
@@ -237,16 +239,20 @@ impl<K: KindOf> Render for Function<K> {
             Callee::Param(param) => {
                 out.push(param);
             }
+            #[cfg(feature = "script-calls")]
             Callee::Script(_) => {
                 out.push_str("function");
             }
         }
         out.push_str("(").push(&self.args).push_str(")");
+        #[cfg(feature = "script-calls")]
         if let Callee::Script(body) = &self.callee {
+            // Trimmed, so no whitespace SurrealQL might read differently reaches the query.
+            let body = body.trim();
             if !crate::functions::is_one_block(body) {
                 out.push_error(
-                    "a script body must be one `{ … }` block, with its braces balanced outside \
-                     strings and comments",
+                    "a script body must be one `{ … }` block, as SurrealDB's script lexer reads \
+                     it",
                 );
             }
             // Not raw text: a body that is one closed block is JavaScript throughout, so it cannot

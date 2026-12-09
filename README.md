@@ -107,8 +107,9 @@ Every call borrows an executor: the client (`&db`), or a transaction from
 | `protocol-http`, `protocol-grpc` | HTTP and gRPC transports. |
 | `native-tls` | The platform's TLS instead of rustls. |
 | `kv-mem`, `kv-rocksdb`, `kv-surrealkv`, `kv-indxdb`, `kv-tikv` | Embedded storage engines. |
-| `scripting`, `http`, `jwks`, `ml`, `cjk` | SDK capabilities for embedded engines. |
+| `scripting`, `http`, `jwks`, `ml`, `cjk` | SDK capabilities for embedded engines. `scripting` implies `script-calls`. |
 | `parse` | Offline SurrealQL value parsing. |
+| `script-calls` | Embedded JavaScript calls (`function!`), checked with SurrealDB's own script lexer. Adds `surrealdb-syn`, which has no SemVer guarantee. |
 | `migrations` | Schema migrations: generating, applying and rolling back, from files or embedded. |
 | `cli` | The migration command line (`Migrator`); implies `migrations`. |
 

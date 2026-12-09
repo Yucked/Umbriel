@@ -71,7 +71,9 @@ pub mod rand;
 pub use self::rand::rand;
 
 /// Embedded JavaScript functions.
+#[cfg(feature = "script-calls")]
 mod script;
+#[cfg(feature = "script-calls")]
 pub use script::*;
 
 /// Sequence functions.

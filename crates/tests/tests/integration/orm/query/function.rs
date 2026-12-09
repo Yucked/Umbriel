@@ -267,41 +267,15 @@ fn script(body: &str) -> umbriel::Function {
     umbriel::functions::function_fn(vec![Field::new("score")], body)
 }
 
-/// Whether SurrealDB's own script lexer, the one its parser runs after `function(args)`, reads
-/// `body` as one block that ends at the body's last character. SurrealDB's parser 3.3.4.
-fn lexer_reads_one_block(body: &str) -> bool {
-    use surrealdb_syn::{
-        lexer::{Lexer, compound::javascript},
-        token::{Delim, TokenKind},
-    };
-    let body = body.trim();
-    let mut lexer = Lexer::new(body.as_bytes());
-    let start = lexer.next_token();
-    start.kind == TokenKind::OpenDelim(Delim::Brace)
-        && lexer.lex_compound(start, javascript).is_ok()
-        && lexer.assert_finished().is_ok()
-}
-
-/// The check agrees with SurrealDB's script lexer on where the body ends: a body is accepted
-/// exactly when the lexer's block ends at its last character, so nothing after it is read as
-/// SurrealQL. An accepted body also parses as one call expression.
+/// An accepted body is written trimmed, right after the arguments, and the call parses as one
+/// expression in SurrealDB's parser.
 #[test]
-fn the_script_body_check_agrees_with_the_lexer() {
-    for (bodies, accepted) in [
-        (ACCEPTED_BODIES.as_slice(), true),
-        (REFUSED_BODIES.as_slice(), false),
-    ] {
-        for body in bodies {
-            assert_eq!(
-                lexer_reads_one_block(body),
-                accepted,
-                "the lexer and the check disagree on {body:?}"
-            );
-            if accepted {
-                let call = format!("function() {body}");
-                assert!(surrealdb_syn::expr(&call).is_ok(), "{call:?}");
-            }
-        }
+fn an_accepted_script_renders_as_one_call() {
+    for body in ACCEPTED_BODIES {
+        let call = script(body).to_debug_sql();
+        assert_eq!(call, format!("function(score) {}", body.trim()));
+        assert!(surrealdb_syn::expr(&call).is_ok(), "{call:?}");
+        assert_parses(&format!("RETURN {call};"));
     }
 }
 

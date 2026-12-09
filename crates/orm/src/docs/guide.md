@@ -15,7 +15,8 @@ Features pass the SDK's engines and transports through under the SDK's names. Th
 `protocol-ws` with `rustls`. `protocol-http`, `protocol-grpc`, `native-tls`, `kv-mem`,
 `kv-rocksdb`, `kv-surrealkv`, `kv-indxdb`, `kv-tikv`, `scripting`, `http`, `jwks`, `ml` and
 `cjk` are opt-in. `parse` enables `umbriel::parse::value`, and `migrations` enables `umbriel::migrations` and its
-command line.
+command line. `script-calls` enables embedded JavaScript calls (`functions::function!`), checked
+with SurrealDB's own script lexer; `scripting` implies it.
 
 Endpoints, namespaces, databases and credentials come from the application's configuration. The
 credential types are in [`opt::auth`](crate::opt::auth).
