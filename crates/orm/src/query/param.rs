@@ -1,7 +1,7 @@
 use std::{borrow::Cow, fmt};
 
 use crate::{
-    Clause, Field, Function, GENERATED_PARAM_PREFIX, Index, Operatable, Render, Renderer,
+    BuildErrorKind, Clause, Field, Function, GENERATED_PARAM_PREFIX, Index, Operatable, Render, Renderer,
     SchemaGetter, ValueLike,
 };
 
@@ -148,7 +148,10 @@ impl From<String> for Param {
 impl Render for Param {
     fn render(&self, out: &mut Renderer) {
         if let Err(error) = Self::check(&self.0) {
-            out.push_error(format!("invalid parameter `${}`: {error}", self.0));
+            out.push_error(
+                BuildErrorKind::InvalidName,
+                format!("invalid parameter `${}`: {error}", self.0),
+            );
         }
         out.push_str("$").push_str(&self.0);
     }

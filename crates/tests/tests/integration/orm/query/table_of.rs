@@ -121,7 +121,8 @@ async fn a_record_in_another_member_is_rejected_before_it_is_inserted() {
     );
     assert!(matches!(
         october().insert_many(&db, vec![stray]).await,
-        Err(Error::QueryBuilder(_))
+        Err(Error::QueryBuilder(errors))
+            if errors.iter().all(|error| error.kind() == umbriel::BuildErrorKind::TableMismatch)
     ));
 }
 

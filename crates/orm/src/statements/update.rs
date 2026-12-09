@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use surrealdb::types::{self, Table, ToSql};
 
 use crate::{
-    Conditional, DurationLike, Filter, Model, RecordId, Renderer, TableOf, TableSpec, ValueLike,
+    BuildError, BuildErrorKind, Conditional, DurationLike, Filter, Model, RecordId, Renderer, TableOf, TableSpec, ValueLike,
     Writable, render::Checked,
 };
 
@@ -110,24 +110,25 @@ impl TargettablesForUpdate {
     /// The target, with an error when it is not in a table of `T`'s family.
     pub(crate) fn checked<T: Model>(self) -> Checked<ValueLike> {
         let family = TableSpec::of::<T>();
+        let mismatch = |message| BuildError::new(BuildErrorKind::TableMismatch, message);
         match self {
             Self::Table(target) => {
                 let error = (!family.accepts(target.as_str())).then(|| {
-                    format!(
+                    mismatch(format!(
                         "table `{}` is not a table of the model `{}`",
                         target.as_str(),
                         T::TABLE
-                    )
+                    ))
                 });
                 Checked::new(ValueLike::table(target), error)
             }
             Self::Record(id) => {
                 let error = (!family.accepts(id.table.as_str())).then(|| {
-                    format!(
+                    mismatch(format!(
                         "record `{}` does not belong to a table of the model `{}`",
                         id.to_sql(),
                         T::TABLE
-                    )
+                    ))
                 });
                 Checked::new(ValueLike::value(id), error)
             }
@@ -240,7 +241,7 @@ impl UpdateBody {
         if let Some(error) =
             DataClause::content_ids(self.data.as_ref()).and_then(|ids| self.content_error(&ids.id))
         {
-            out.push_error(error);
+            out.push_error(BuildErrorKind::TableMismatch, error);
         }
         out.push(&self.target)
             .push(&self.index_hint)

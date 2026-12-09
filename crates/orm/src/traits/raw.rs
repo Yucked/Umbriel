@@ -1,6 +1,6 @@
 use std::fmt::{Display, Formatter};
 
-use crate::{Fragment, Queryable, Render, Renderer, render::render_inline};
+use crate::{BuildError, Fragment, Queryable, Render, Renderer, render::render_inline};
 
 /// SurrealQL written by the caller, rendered verbatim.
 ///
@@ -11,7 +11,7 @@ use crate::{Fragment, Queryable, Render, Renderer, render::render_inline};
 pub struct Raw {
     text: String,
     /// Errors of the node a definition was rendered from; they surface when the text is run.
-    errors: Vec<String>,
+    errors: Vec<BuildError>,
     /// Whether the text holds caller-written SurrealQL. Only such text may name the generated
     /// parameters of bound values; a definition Umbriel rendered inline names none.
     caller_written: bool,
@@ -54,7 +54,7 @@ impl Raw {
 impl Render for Raw {
     fn render(&self, out: &mut Renderer) {
         for error in &self.errors {
-            out.push_error(error.as_str());
+            out.push_build_error(error.clone());
         }
         if self.caller_written {
             out.push_raw(&self.text);

@@ -1,7 +1,17 @@
 //! Rendering (`orm/src/render.rs`): values bound in order and inlined for debugging, fragments
 //! numbered per query, errors collected, and identifiers and keywords escaped.
 
+use umbriel::{BuildError, BuildErrorKind, Error};
 use umbriel_tests::{support::query::*, *};
+
+/// The kinds of the errors `node` fails to build with, in the order found.
+#[track_caller]
+fn error_kinds(node: &impl Render) -> Vec<BuildErrorKind> {
+    match node.to_query() {
+        Err(Error::QueryBuilder(errors)) => errors.iter().map(BuildError::kind).collect(),
+        other => panic!("expected build errors, got {other:?}"),
+    }
+}
 
 mod rendering {
     use super::*;
@@ -83,6 +93,10 @@ mod rendering {
             error
                 .to_string()
                 .contains("raw SurrealQL cannot share a query")
+        );
+        assert_eq!(
+            error_kinds(&mixed),
+            [BuildErrorKind::RawWithBoundValues]
         );
         assert_eq!(Raw::new("RETURN 1;").as_str(), "RETURN 1;");
         assert!(Raw::new("").is_empty());
@@ -177,6 +191,42 @@ mod rendering {
         let error = statement.to_query().expect_err("invalid").to_string();
         assert!(error.contains("table names cannot be empty"), "{error}");
         assert!(error.contains("reserved for bound values"), "{error}");
+        assert_eq!(
+            error_kinds(&statement),
+            [BuildErrorKind::InvalidName, BuildErrorKind::InvalidName]
+        );
+    }
+
+    /// Each problem carries its kind, and the error's text is the messages joined in order.
+    #[test]
+    fn each_build_error_has_a_kind() {
+        assert_eq!(
+            error_kinds(&umbriel::statements::use_()),
+            [BuildErrorKind::MissingClause]
+        );
+        assert_eq!(
+            error_kinds(
+                &select(All)
+                    .from(Table::from("user"))
+                    .split(Field::new("tags"))
+                    .group_all()
+            ),
+            [BuildErrorKind::ConflictingClauses]
+        );
+        assert_eq!(
+            error_kinds(&umbriel::statements::create_only::<SpaceShip>(
+                umbriel::statements::CreateTarget::range(3..3)
+            )),
+            [BuildErrorKind::InvalidValue]
+        );
+        let error = BuildError::new(BuildErrorKind::InvalidValue, "first");
+        assert_eq!(error.message(), "first");
+        assert_eq!(error.to_string(), "first");
+        let joined = Error::QueryBuilder(vec![
+            error,
+            BuildError::new(BuildErrorKind::InvalidName, "second"),
+        ]);
+        assert_eq!(joined.to_string(), "invalid query: first; second");
     }
 }
 

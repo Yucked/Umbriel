@@ -571,9 +571,10 @@ mod definitions {
                 }) => {
                     assert_eq!(invalid, key(ResourceKind::Function, None, "not-a-path"));
                     assert!(
-                        errors
-                            .iter()
-                            .any(|error| error.contains("invalid function name")),
+                        errors.iter().any(|error| {
+                            error.kind() == umbriel::BuildErrorKind::InvalidName
+                                && error.message().contains("invalid function name")
+                        }),
                         "{errors:?}"
                     );
                 }

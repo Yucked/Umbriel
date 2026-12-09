@@ -1,6 +1,6 @@
 use std::fmt::{self, Display};
 
-use crate::{Ident, Name, Renderer, keywords::keywords, render::push_path};
+use crate::{BuildErrorKind, Ident, Name, Renderer, keywords::keywords, render::push_path};
 
 use super::{DefineOptions, Statement, impl_define_options, impl_definition};
 
@@ -204,12 +204,12 @@ impl Statement for DefineAnalyzerStatement {
                     push_path(out, "fn", name);
                 }
                 None if path.starts_with("mod::") => {
-                    out.push_error(format!(
+                    out.push_error(BuildErrorKind::InvalidName, format!(
                         "analyzer function `{path}`: module functions are not supported yet"
                     ));
                 }
                 None => {
-                    out.push_error(format!(
+                    out.push_error(BuildErrorKind::InvalidName, format!(
                         "invalid analyzer function `{path}`: write the full name, `fn::…`"
                     ));
                 }

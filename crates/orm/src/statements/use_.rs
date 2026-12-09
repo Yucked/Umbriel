@@ -1,6 +1,6 @@
 use surrealdb::types::SurrealValue;
 
-use crate::{Database, Namespace, Renderer};
+use crate::{BuildErrorKind, Database, Namespace, Renderer};
 
 use super::{Statement, impl_statement};
 
@@ -91,7 +91,10 @@ impl Statement for UseStatement {
         if self.default {
             out.push_str("USE DEFAULT");
             if self.namespace.is_some() || self.database.is_some() {
-                out.push_error("USE DEFAULT takes no namespace or database");
+                out.push_error(
+                    BuildErrorKind::ConflictingClauses,
+                    "USE DEFAULT takes no namespace or database",
+                );
             }
             return;
         }
@@ -104,7 +107,10 @@ impl Statement for UseStatement {
             out.push_str(" DB ").push(database);
         }
         if self.namespace.is_none() && self.database.is_none() {
-            out.push_error("USE needs a namespace, a database or both");
+            out.push_error(
+                BuildErrorKind::MissingClause,
+                "USE needs a namespace, a database or both",
+            );
         }
     }
 }

@@ -101,7 +101,11 @@ fn names_parse_from_their_storage_form() {
         "silo::acme::geo::<1.2.3.4>",
         "silo::acme::geo::<1.x.3>",
     ] {
-        assert!(invalid.parse::<ModuleName>().is_err(), "{invalid}");
+        assert_eq!(
+            invalid.parse::<ModuleName>().map_err(|error| error.kind()),
+            Err(umbriel::BuildErrorKind::InvalidName),
+            "{invalid}"
+        );
     }
 }
 

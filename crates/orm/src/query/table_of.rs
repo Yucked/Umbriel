@@ -7,7 +7,7 @@ use surrealdb::types::{RecordIdKeyRange, SurrealValue, Table};
 
 use crate::{
     __private::ModelField,
-    All, Conditional, Deletable, Error, Executor, Field, FieldTuple, Model, RecordId, RecordKey,
+    All, BuildError, BuildErrorKind, Conditional, Deletable, Error, Executor, Field, FieldTuple, Model, RecordId, RecordKey,
     RecordRange, Result, Writable, count,
     statements::{
         DeleteStatement, SelectCount, SelectStatement, delete::delete, select,
@@ -183,11 +183,14 @@ impl<T: Model> TableOf<T> {
             .iter()
             .find(|record| record.record_id().table != self.table)
         {
-            return Err(Error::QueryBuilder(format!(
-                "record `{}` is not in the table `{}` the records are inserted into",
-                record.record_id(),
-                self.table.as_str()
-            )));
+            return Err(Error::QueryBuilder(vec![BuildError::new(
+                BuildErrorKind::TableMismatch,
+                format!(
+                    "record `{}` is not in the table `{}` the records are inserted into",
+                    record.record_id(),
+                    self.table.as_str()
+                ),
+            )]));
         }
         db.insert::<Vec<T>>(self.table.as_str())
             .content(records)

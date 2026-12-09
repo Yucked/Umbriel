@@ -1,4 +1,4 @@
-use crate::{Conditional, CrudType, Filter, Fragment, Queryable, Raw, Render, Renderer};
+use crate::{BuildErrorKind, Conditional, CrudType, Filter, Fragment, Queryable, Raw, Render, Renderer};
 
 /// The CRUD operations a permission applies to.
 #[derive(Clone, Debug)]
@@ -168,7 +168,8 @@ impl PermissionsClause {
         });
         if names_delete {
             out.push_error(
-                "a field has no `delete` permission; `FOR delete` applies to tables".to_owned(),
+                BuildErrorKind::ConflictingClauses,
+                "a field has no `delete` permission; `FOR delete` applies to tables",
             );
         }
         self.render(out);

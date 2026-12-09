@@ -2,7 +2,7 @@ use std::{borrow::Cow, fmt};
 
 use surrealdb::types::{Kind, Table};
 
-use crate::{Param, Render, Renderer, TableOf, render::push_function_path};
+use crate::{BuildErrorKind, Param, Render, Renderer, TableOf, render::push_function_path};
 
 /// A SurrealQL identifier, rendered bare when it is a plain identifier and escaped otherwise.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -53,7 +53,7 @@ impl fmt::Display for Ident {
 impl Render for Table {
     fn render(&self, out: &mut Renderer) {
         if self.as_str().is_empty() {
-            out.push_error("table names cannot be empty");
+            out.push_error(BuildErrorKind::InvalidName, "table names cannot be empty");
         }
         out.push_syntax(self);
     }

@@ -11,7 +11,7 @@ use surrealdb::types::{
     self, ConversionError, Kind, RecordIdKey, RecordIdKeyRange, SurrealValue, Table, ToSql, Value,
 };
 
-use crate::{Error, Model, Render, Renderer, Result, TableOf, TableSpec};
+use crate::{BuildError, BuildErrorKind, Error, Model, Render, Renderer, Result, TableOf, TableSpec};
 
 mod sealed {
     pub trait Sealed {}
@@ -272,7 +272,7 @@ pub struct RecordRange<T> {
     table: Table,
     range: RecordIdKeyRange,
     /// Set when the bounds name different tables; the range then fails when it is used.
-    error: Option<String>,
+    error: Option<BuildError>,
     model: PhantomData<fn() -> T>,
 }
 
@@ -301,10 +301,13 @@ impl<T: Model> RecordRange<T> {
         };
         let (start_table, end_table) = (table_of(&start), table_of(&end));
         let error = match (&start_table, &end_table) {
-            (Some(start), Some(end)) if start != end => Some(format!(
-                "the bounds of a record range are in different tables, `{}` and `{}`",
-                start.as_str(),
-                end.as_str()
+            (Some(start), Some(end)) if start != end => Some(BuildError::new(
+                BuildErrorKind::TableMismatch,
+                format!(
+                    "the bounds of a record range are in different tables, `{}` and `{}`",
+                    start.as_str(),
+                    end.as_str()
+                ),
             )),
             _ => None,
         };
@@ -327,7 +330,7 @@ impl<T: Model> RecordRange<T> {
     /// [`Error::QueryBuilder`] when the bounds name different tables.
     pub(crate) fn into_parts(self) -> Result<(Table, RecordIdKeyRange)> {
         match self.error {
-            Some(error) => Err(Error::QueryBuilder(error)),
+            Some(error) => Err(Error::QueryBuilder(vec![error])),
             None => Ok((self.table, self.range)),
         }
     }
@@ -336,11 +339,14 @@ impl<T: Model> RecordRange<T> {
 impl<T: Model> Render for RecordRange<T> {
     fn render(&self, out: &mut Renderer) {
         if let Some(error) = &self.error {
-            out.push_error(error.as_str());
+            out.push_build_error(error.clone());
         }
         let is_range = |bound: &Bound<RecordIdKey>| matches!(bound, Bound::Included(key) | Bound::Excluded(key) if key.is_range());
         if is_range(&self.range.start) || is_range(&self.range.end) {
-            out.push_error("record range bounds must be single keys");
+            out.push_error(
+                BuildErrorKind::InvalidValue,
+                "record range bounds must be single keys",
+            );
         }
         out.push_owned_value(Value::RecordId(types::RecordId::new(
             self.table.clone(),

@@ -8,7 +8,7 @@ use std::{marker::PhantomData, ops::Range};
 use surrealdb::types::{self, Table, ToSql, Value};
 
 use crate::{
-    DurationLike, Model, Node, RecordId, Renderer, TableOf, TableSpec, ValueLike, render::Checked,
+    BuildError, BuildErrorKind, DurationLike, Model, Node, RecordId, Renderer, TableOf, TableSpec, ValueLike, render::Checked,
 };
 
 use super::{
@@ -80,7 +80,7 @@ pub struct CreateTarget<T> {
 #[derive(Debug, Clone)]
 enum TargetKind {
     /// The table, written as its name, with the error when it is not in `T`'s family.
-    Table(Table, Option<String>),
+    Table(Table, Option<BuildError>),
     /// One record, bound as a value.
     Record(types::RecordId),
     /// `|t:N|`: `N` records with random ids.
@@ -169,7 +169,7 @@ impl<T: Model> CreateTarget<T> {
             }
             TargetKind::Range(start, end) => {
                 if start >= end {
-                    out.push_error(format!(
+                    out.push_error(BuildErrorKind::InvalidValue, format!(
                         "the mock range `{start}..{end}` is empty: its end is excluded"
                     ));
                 }
@@ -201,10 +201,13 @@ impl<T: Model> From<&RecordId<T>> for CreateTarget<T> {
 impl<T: Model> From<Table> for CreateTarget<T> {
     fn from(table: Table) -> Self {
         let error = (!TableSpec::of::<T>().accepts(table.as_str())).then(|| {
-            format!(
-                "table `{}` is not a table of the model `{}`",
-                table.as_str(),
-                T::TABLE
+            BuildError::new(
+                BuildErrorKind::TableMismatch,
+                format!(
+                    "table `{}` is not a table of the model `{}`",
+                    table.as_str(),
+                    T::TABLE
+                ),
             )
         });
         Self::of(TargetKind::Table(table, error))
@@ -302,7 +305,10 @@ impl<T: Node, R: ReturnMode, C: Cardinality> Statement for CreateStatement<T, R,
         }
         out.push_joined_with(&body.targets, ", ", |out, target| target.render(out));
         if body.targets.is_empty() {
-            out.push_error("a CREATE statement needs at least one target");
+            out.push_error(
+                BuildErrorKind::MissingClause,
+                "a CREATE statement needs at least one target",
+            );
         }
         if let Some(ids) = DataClause::content_ids(body.data.as_ref()) {
             for error in body
@@ -310,7 +316,7 @@ impl<T: Node, R: ReturnMode, C: Cardinality> Statement for CreateStatement<T, R,
                 .iter()
                 .filter_map(|target| target.content_error(&ids.id))
             {
-                out.push_error(error);
+                out.push_error(BuildErrorKind::TableMismatch, error);
             }
         }
         out.push(&body.data);

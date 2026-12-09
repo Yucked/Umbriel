@@ -1,7 +1,7 @@
 use surrealdb::types::{self, Table, ToSql};
 
 use crate::{
-    Arrow, Conditional, Fragment, Graph, Ident, IdiomPart, Model, NumberLike, Operatable,
+    Arrow, BuildError, BuildErrorKind, Conditional, Fragment, Graph, Ident, IdiomPart, Model, NumberLike, Operatable,
     Operation, Param, RecordId, Render, Renderer, Setter, TableSpec, ValueLike,
     render::Checked,
     statements::{LetStatement, Subquery},
@@ -50,24 +50,25 @@ enum ClauseName {
 
 impl ClauseName {
     /// The error for a record id outside this step's table or family.
-    fn id_error(&self, id: &types::RecordId) -> Option<String> {
+    fn id_error(&self, id: &types::RecordId) -> Option<BuildError> {
         let Self::Table(table, family) = self else {
             return None;
         };
-        match family {
-            Some(family) if family.accepts(id.table.as_str()) => None,
-            Some(family) if family.prefix().is_some() => Some(format!(
+        let message = match family {
+            Some(family) if family.accepts(id.table.as_str()) => return None,
+            Some(family) if family.prefix().is_some() => format!(
                 "record `{}` does not belong to a table of `{}`",
                 id.to_sql(),
                 family.table()
-            )),
-            _ if id.table == *table => None,
-            _ => Some(format!(
+            ),
+            _ if id.table == *table => return None,
+            _ => format!(
                 "record `{}` does not belong to table `{}`",
                 id.to_sql(),
                 table.as_str()
-            )),
-        }
+            ),
+        };
+        Some(BuildError::new(BuildErrorKind::TableMismatch, message))
     }
 }
 

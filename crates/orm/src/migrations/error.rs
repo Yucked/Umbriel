@@ -371,12 +371,12 @@ pub enum MigrationError {
 
     /// A migration statement for a definition could not be rendered, such as the `REMOVE` of a
     /// function whose name is not a path of identifiers.
-    #[error("Cannot write {key} to a migration: {}", .errors.join("; "))]
+    #[error("Cannot write {key} to a migration: {}", crate::errors::joined(.errors))]
     InvalidStatement {
         /// The definition.
         key: ResourceKey,
         /// Why the statement could not be rendered.
-        errors: Vec<String>,
+        errors: Vec<crate::BuildError>,
     },
 
     /// A definition's `DEFINE` statement is not in the server's canonical form.

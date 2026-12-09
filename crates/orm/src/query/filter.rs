@@ -1,6 +1,6 @@
 use std::{borrow::Cow, sync::Arc};
 
-use crate::{Conditional, Render, Renderer, ValueLike};
+use crate::{BuildErrorKind, Conditional, Render, Renderer, ValueLike};
 
 use crate::Empty;
 
@@ -586,6 +586,7 @@ impl Filter {
         };
         if condition.is_empty() {
             out.push_error(
+                BuildErrorKind::InvalidValue,
                 "the WHERE condition of a write is empty, which would change every record; \
                  leave out `where_` to target every record",
             );

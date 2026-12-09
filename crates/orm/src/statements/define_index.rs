@@ -3,7 +3,7 @@
 use surrealdb::types::Table;
 
 use crate::{
-    Conditional, Field, Filter, Ident, Name, Render, Renderer, TableIndex, ValueLike,
+    BuildErrorKind, Conditional, Field, Filter, Ident, Name, Render, Renderer, TableIndex, ValueLike,
     keywords::keywords,
 };
 
@@ -223,7 +223,10 @@ impl Statement for DefineIndexStatement {
             }
             IndexKind::Count(condition) => {
                 if !self.fields.is_empty() || !self.columns.is_empty() {
-                    out.push_error("a COUNT index has no fields");
+                    out.push_error(
+                        BuildErrorKind::ConflictingClauses,
+                        "a COUNT index has no fields",
+                    );
                 }
                 out.push_str(" COUNT");
                 if let Some(condition) = condition {
@@ -282,7 +285,10 @@ impl Render for FullTextAnalyzer {
         if let Some((k1, b)) = &self.bm25 {
             for (name, value) in [("k1", k1), ("b", b)] {
                 if !value.is_finite() {
-                    out.push_error(format!("the BM25 parameter {name} = {value} is not finite"));
+                    out.push_error(
+                        BuildErrorKind::InvalidValue,
+                        format!("the BM25 parameter {name} = {value} is not finite"),
+                    );
                 }
             }
             out.push_str(" BM25(")
@@ -361,7 +367,10 @@ impl Render for Distance {
             Self::Manhattan => "MANHATTAN",
             Self::Minkowski(order) => {
                 if !order.is_finite() {
-                    out.push_error(format!("the Minkowski order {order} is not finite"));
+                    out.push_error(
+                        BuildErrorKind::InvalidValue,
+                        format!("the Minkowski order {order} is not finite"),
+                    );
                 }
                 out.push_str("MINKOWSKI ").push_display(order);
                 return;
@@ -534,7 +543,10 @@ impl Render for HnswOptions {
         if let Some(lm) = self.lm
             && !lm.is_finite()
         {
-            out.push_error(format!("the HNSW level multiplier {lm} is not finite"));
+            out.push_error(
+                BuildErrorKind::InvalidValue,
+                format!("the HNSW level multiplier {lm} is not finite"),
+            );
         }
         push_option(out, "LM", self.lm);
         if self.extend_candidates {
@@ -639,7 +651,10 @@ impl Render for DiskAnnOptions {
         if let Some(alpha) = self.alpha
             && !alpha.is_finite()
         {
-            out.push_error(format!("the DiskANN alpha {alpha} is not finite"));
+            out.push_error(
+                BuildErrorKind::InvalidValue,
+                format!("the DiskANN alpha {alpha} is not finite"),
+            );
         }
         push_option(out, "ALPHA", self.alpha);
         if self.hashed_vector {

@@ -2,7 +2,7 @@ use std::ops::Deref;
 
 use surrealdb::types::{SurrealValue, Value};
 
-use crate::{Field, Render, Renderer};
+use crate::{BuildErrorKind, Field, Render, Renderer};
 
 const INVALID_PATH: &str = "The path you have provided is invalid. Make sure that there are no clauses or conditions included. Valid path include e.g name, name(E).first, name(E).first(E).second, etc.";
 
@@ -24,7 +24,9 @@ fn pointer(field: &Field) -> Option<Value> {
 fn push_pointer(out: &mut Renderer, pointer: Option<&Value>) {
     match pointer {
         Some(pointer) => out.push_value(pointer),
-        None => out.push_error(INVALID_PATH).push_value(&Value::None),
+        None => out
+            .push_error(BuildErrorKind::InvalidValue, INVALID_PATH)
+            .push_value(&Value::None),
     };
 }
 

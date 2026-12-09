@@ -6,9 +6,10 @@ use thiserror::Error;
 #[derive(Error, Debug)]
 #[non_exhaustive]
 pub enum Error {
-    /// The query could not be built from its inputs.
-    #[error("invalid query: {0}")]
-    QueryBuilder(String),
+    /// The query could not be built from its inputs: every problem found while rendering it, in
+    /// the order found. Nothing was sent.
+    #[error("invalid query: {}", joined(.0))]
+    QueryBuilder(Vec<BuildError>),
 
     /// More records were returned than the operation allows.
     #[error("expected at most {expected} record(s), but more were returned")]
@@ -152,6 +153,73 @@ pub enum Error {
     #[cfg(feature = "migrations")]
     #[error(transparent)]
     Migration(Box<crate::migrations::MigrationError>),
+}
+
+/// One problem that keeps a query from being built: what kind it is, and a message naming the
+/// offending part.
+#[derive(Error, Debug, Clone, PartialEq, Eq)]
+#[error("{message}")]
+pub struct BuildError {
+    kind: BuildErrorKind,
+    message: String,
+}
+
+impl BuildError {
+    /// A problem of `kind`, described by `message`.
+    pub fn new(kind: BuildErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+
+    /// What kind of problem it is.
+    #[must_use]
+    pub fn kind(&self) -> BuildErrorKind {
+        self.kind
+    }
+
+    /// The message, naming the offending part.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+/// The kinds of [`BuildError`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum BuildErrorKind {
+    /// A name is not one SurrealQL can hold in that place: an empty identifier, a function,
+    /// parameter, module or package name that is not a path of identifiers, or a reserved
+    /// parameter name.
+    InvalidName,
+    /// A part the statement needs is missing, such as a `CREATE` without a target or a `USE`
+    /// without a namespace or database.
+    MissingClause,
+    /// Parts that cannot be combined, such as `SPLIT` with `GROUP`, setting and dropping one
+    /// clause in an `ALTER`, or a transaction inside another.
+    ConflictingClauses,
+    /// A value that cannot be written: a float that is not finite, an empty range, an empty
+    /// condition on a write, or a value of the wrong shape.
+    InvalidValue,
+    /// A record or table outside the table, model or family the statement targets.
+    TableMismatch,
+    /// Caller-written SurrealQL shares a query with bound values, whose generated parameters it
+    /// could refer to.
+    RawWithBoundValues,
+}
+
+/// The messages of `errors`, separated by `; `.
+pub(crate) fn joined(errors: &[BuildError]) -> String {
+    let mut text = String::new();
+    for (index, error) in errors.iter().enumerate() {
+        if index > 0 {
+            text.push_str("; ");
+        }
+        text.push_str(&error.message);
+    }
+    text
 }
 
 /// The position of a failed statement within its query, and the other statement errors of the

@@ -9,7 +9,7 @@ use std::convert::Infallible;
 
 use surrealdb::types::{SurrealValue, Value};
 
-use crate::{Model, NONE, NULL, Object, Render, Renderer, ValueLike};
+use crate::{BuildErrorKind, Model, NONE, NULL, Object, Render, Renderer, ValueLike};
 
 /// How a merge treats one field. `F` is the nested merge of an embedded object's fields; for
 /// other fields it is [`Infallible`], so `Fields` cannot be written.
@@ -150,6 +150,7 @@ pub trait ModelMerge: MergeFields + Default {
 #[derive(Debug, Clone, Default)]
 pub struct MergeObject {
     entries: Vec<(&'static str, ValueLike)>,
+    /// Values that did not convert into an object.
     errors: Vec<String>,
 }
 
@@ -163,7 +164,7 @@ impl MergeObject {
 impl Render for MergeObject {
     fn render(&self, out: &mut Renderer) {
         for error in &self.errors {
-            out.push_error(error.as_str());
+            out.push_error(BuildErrorKind::InvalidValue, error.as_str());
         }
         out.push_str("{");
         for (index, (name, value)) in self.entries.iter().enumerate() {

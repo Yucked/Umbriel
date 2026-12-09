@@ -476,7 +476,11 @@ mod retry {
     async fn a_query_that_does_not_build_is_never_retried() {
         let (db, _guard) = db().await;
         let error = use_().run(&db).await.expect_err("USE needs a target");
-        assert!(matches!(&error, Error::QueryBuilder(_)), "{error:?}");
+        assert!(
+            matches!(&error, Error::QueryBuilder(errors)
+                if errors.iter().map(umbriel::BuildError::kind).eq([umbriel::BuildErrorKind::MissingClause])),
+            "{error:?}"
+        );
         assert_eq!(error.retry(), Retry::Never);
     }
 
@@ -497,7 +501,10 @@ fn a_stale_subscription_keeps_the_old_query_and_its_cause() {
     let query_id = surrealdb::types::Uuid::new_v4();
     let error = Error::StaleSubscription {
         query_id,
-        source: Box::new(Error::QueryBuilder("the KILL failed".to_owned())),
+        source: Box::new(Error::QueryBuilder(vec![umbriel::BuildError::new(
+            umbriel::BuildErrorKind::InvalidValue,
+            "the KILL failed",
+        )])),
     };
     assert!(error.to_string().contains(&query_id.to_string()), "{error}");
     assert!(

@@ -7,7 +7,7 @@ use std::marker::PhantomData;
 use surrealdb::types::{self, SurrealValue, Table, Value};
 
 use crate::{
-    DurationLike, RecordId, Render, Renderer, Setter, TableOf, TableSpec, ValueLike, Writable,
+    BuildErrorKind, DurationLike, RecordId, Render, Renderer, Setter, TableOf, TableSpec, ValueLike, Writable,
 };
 
 use super::{
@@ -104,7 +104,7 @@ impl AnyTarget {
             .iter()
             .any(|member| member.accepts(self.table.as_str()))
         {
-            out.push_error(format!(
+            out.push_error(BuildErrorKind::TableMismatch, format!(
                 "target `{}` is not in a table of the union's models",
                 self.target.to_debug_sql()
             ));
@@ -206,7 +206,10 @@ impl<M: Models, R: ReturnMode, C: Cardinality> Statement for CreateAnyStatement<
             target.render::<M>(out);
         });
         if self.targets.is_empty() {
-            out.push_error("a CREATE statement needs at least one target");
+            out.push_error(
+                BuildErrorKind::MissingClause,
+                "a CREATE statement needs at least one target",
+            );
         }
         out.push(&self.data);
         self.mode.render(out);
@@ -338,7 +341,10 @@ impl<M: Models, R: ReturnMode> Statement for InsertAnyStatement<M, R> {
             out.push_str("IGNORE ");
         }
         if self.empty {
-            out.push_error("an INSERT statement needs at least one record");
+            out.push_error(
+                BuildErrorKind::MissingClause,
+                "an INSERT statement needs at least one record",
+            );
         }
         out.push_value(&self.records);
         self.mode.render(out);

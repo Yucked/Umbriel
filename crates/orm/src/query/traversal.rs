@@ -3,7 +3,7 @@
 use std::marker::PhantomData;
 
 use crate::{
-    Error, Executor, Field, Model, RecordId, Render, Renderer, Result, execution::execute,
+    BuildError, BuildErrorKind, Error, Executor, Field, Model, RecordId, Render, Renderer, Result, execution::execute,
     statements::return_,
 };
 
@@ -73,9 +73,10 @@ pub struct Traversal<T> {
 pub fn traverse<M: Model, S: GraphTarget<M>>(path: S) -> Result<Traversal<M>> {
     let path = path.into();
     if !path.has_graph_step() {
-        return Err(Error::QueryBuilder(
-            "a traversal needs at least one graph step, such as `.knows__(E)`".to_owned(),
-        ));
+        return Err(Error::QueryBuilder(vec![BuildError::new(
+            BuildErrorKind::MissingClause,
+            "a traversal needs at least one graph step, such as `.knows__(E)`",
+        )]));
     }
     Ok(Traversal {
         path,

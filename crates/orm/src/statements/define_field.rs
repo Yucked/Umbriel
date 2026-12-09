@@ -1,6 +1,6 @@
 use surrealdb::types::{Kind, KindLiteral, Table};
 
-use crate::{Conditional, Field, Filter, Name, Renderer, ValueLike};
+use crate::{BuildErrorKind, Conditional, Field, Filter, Name, Renderer, ValueLike};
 
 use super::{
     DefineOptions, Statement,
@@ -367,19 +367,31 @@ impl DefineFieldStatement {
         if !self.field.is_expression() {
             match self.field.top_level_name() {
                 Some("id") => {
-                    out.push_error("the `id` field cannot be computed");
+                    out.push_error(
+                        BuildErrorKind::ConflictingClauses,
+                        "the `id` field cannot be computed",
+                    );
                 }
                 Some(_) => {}
                 None => {
-                    out.push_error("a computed field must be a top-level field, not a nested path");
+                    out.push_error(
+                        BuildErrorKind::ConflictingClauses,
+                        "a computed field must be a top-level field, not a nested path",
+                    );
                 }
             }
         }
         if self.default.is_some() || self.value.is_some() || self.assert.is_some() {
-            out.push_error("a computed field cannot also have a DEFAULT, VALUE or ASSERT clause");
+            out.push_error(
+                BuildErrorKind::ConflictingClauses,
+                "a computed field cannot also have a DEFAULT, VALUE or ASSERT clause",
+            );
         }
         if self.readonly {
-            out.push_error("a computed field cannot also be READONLY");
+            out.push_error(
+                BuildErrorKind::ConflictingClauses,
+                "a computed field cannot also be READONLY",
+            );
         }
     }
 }
@@ -405,7 +417,10 @@ impl Statement for DefineFieldStatement {
 
         if self.flexible {
             if !self.type_.as_ref().is_some_and(kind_contains_object) {
-                out.push_error("FLEXIBLE needs a TYPE that admits an object");
+                out.push_error(
+                    BuildErrorKind::ConflictingClauses,
+                    "FLEXIBLE needs a TYPE that admits an object",
+                );
             }
             out.push_str(" FLEXIBLE");
         }
@@ -422,7 +437,10 @@ impl Statement for DefineFieldStatement {
             if matches!(default, FieldDefault::Always(_))
                 && self.field.top_level_name() == Some("id")
             {
-                out.push_error("the `id` field cannot have DEFAULT ALWAYS");
+                out.push_error(
+                    BuildErrorKind::ConflictingClauses,
+                    "the `id` field cannot have DEFAULT ALWAYS",
+                );
             }
             default.render(out);
         }

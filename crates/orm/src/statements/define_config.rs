@@ -5,7 +5,7 @@
 //! config that does not exist (`surrealdb-core` `alter/config.rs`). So there is no
 //! `alter_config_*`: a config is changed by redefining it with `overwrite`.
 
-use crate::{Database, Name, Namespace, Renderer, render::push_function_path};
+use crate::{BuildErrorKind, Database, Name, Namespace, Renderer, render::push_function_path};
 
 use super::{DefineOptions, Statement, define_api::ApiConfig, impl_define_kind, impl_definition};
 
@@ -68,7 +68,7 @@ impl Exposed {
             Self::Exclude(names) => ("EXCLUDE ", names),
         };
         if names.is_empty() {
-            out.push_error(format!(
+            out.push_error(BuildErrorKind::MissingClause, format!(
                 "{keyword} INCLUDE and EXCLUDE need at least one name"
             ));
             return;
@@ -281,7 +281,10 @@ impl Statement for DefineConfigDefaultStatement {
         self.options.render_kind(out);
         out.push_str(" DEFAULT");
         if self.namespace.is_none() && self.database.is_none() {
-            out.push_error("DEFINE CONFIG DEFAULT needs a namespace, a database or both");
+            out.push_error(
+                BuildErrorKind::MissingClause,
+                "DEFINE CONFIG DEFAULT needs a namespace, a database or both",
+            );
         }
         if let Some(namespace) = &self.namespace {
             out.push_str(" NAMESPACE ").push(namespace);

@@ -7,7 +7,7 @@ use std::marker::PhantomData;
 use surrealdb::types::ToSql;
 
 use crate::{
-    DurationLike, Edge, Field, Renderer, StoredEdge,
+    BuildErrorKind, DurationLike, Edge, Field, Renderer, StoredEdge,
     query::field::{EdgeStep, Relation},
 };
 
@@ -144,14 +144,14 @@ impl RelateBody {
 fn push_content_errors(content: &ContentIds, relation: &Relation<'_>, out: &mut Renderer) {
     match relation.edge {
         EdgeStep::Record(edge) if content.id != *edge => {
-            out.push_error(format!(
+            out.push_error(BuildErrorKind::TableMismatch, format!(
                 "the content's record `{}` is not the edge record `{}` in the path",
                 content.id.to_sql(),
                 edge.to_sql()
             ));
         }
         EdgeStep::Table(table) if content.id.table != *table => {
-            out.push_error(format!(
+            out.push_error(BuildErrorKind::TableMismatch, format!(
                 "the content's record `{}` is not in the path's edge table `{}`",
                 content.id.to_sql(),
                 table.as_str()
@@ -167,7 +167,7 @@ fn push_content_errors(content: &ContentIds, relation: &Relation<'_>, out: &mut 
             continue;
         };
         if let Some(endpoint) = endpoints.iter().find(|endpoint| *endpoint != link) {
-            out.push_error(format!(
+            out.push_error(BuildErrorKind::TableMismatch, format!(
                 "the content's `{name}` is `{}`, but the path relates `{}`",
                 link.to_sql(),
                 endpoint.to_sql()

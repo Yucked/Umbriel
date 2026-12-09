@@ -6,7 +6,9 @@ text. A statement runs through [`Returning::execute`](crate::statements::Returni
 which decodes what its return clause returns, or [`Runnable::run`](crate::Runnable::run), which
 returns the checked raw results. Both borrow an [`Executor`](crate::Executor). A statement that
 can't be built correctly fails before it is sent, with
-[`Error::QueryBuilder`](crate::Error::QueryBuilder).
+[`Error::QueryBuilder`](crate::Error::QueryBuilder), whose
+[`BuildError`](crate::BuildError)s name each problem and its
+[`BuildErrorKind`](crate::BuildErrorKind).
 
 # Writes and return modes
 

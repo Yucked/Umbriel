@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use surrealdb::types::{self, Table};
 
 use crate::{
-    Aliasable, Arrow, Clause, Conditional, Filter, Fragment, Ident, NumberLike, Operatable, Param,
+    Aliasable, Arrow, BuildErrorKind, Clause, Conditional, Filter, Fragment, Ident, NumberLike, Operatable, Param,
     Render, Renderer,
     statements::{Order, Orderables, Splittables},
 };
@@ -334,10 +334,16 @@ impl Render for Lookup {
             return;
         }
         if self.only && self.select.is_none() {
-            out.push_error("ONLY in a graph step needs a SELECT");
+            out.push_error(
+                BuildErrorKind::MissingClause,
+                "ONLY in a graph step needs a SELECT",
+            );
         }
         if !self.split.is_empty() && !self.group.is_empty() {
-            out.push_error("SPLIT and GROUP BY cannot be used together in a graph step");
+            out.push_error(
+                BuildErrorKind::ConflictingClauses,
+                "SPLIT and GROUP BY cannot be used together in a graph step",
+            );
         }
         out.push_str("(");
         if let Some(fields) = &self.select {
@@ -527,21 +533,27 @@ impl Render for Recurse {
         match self.depth {
             Depth::Fixed(steps) => {
                 if steps == 0 {
-                    out.push_error("a recursion takes at least one step");
+                    out.push_error(
+                        BuildErrorKind::InvalidValue,
+                        "a recursion takes at least one step",
+                    );
                 }
                 out.push_display(&steps);
             }
             Depth::Range(min, max, invalid) => {
                 if let Some(invalid) = invalid {
-                    out.push_error(invalid);
+                    out.push_error(BuildErrorKind::InvalidValue, invalid);
                 }
                 if min == Some(0) {
-                    out.push_error("a recursion's minimum is at least 1");
+                    out.push_error(
+                        BuildErrorKind::InvalidValue,
+                        "a recursion's minimum is at least 1",
+                    );
                 }
                 if let (Some(min), Some(max)) = (min, max)
                     && min > max
                 {
-                    out.push_error(format!(
+                    out.push_error(BuildErrorKind::InvalidValue, format!(
                         "the recursion's minimum {min} exceeds its maximum {max}"
                     ));
                 }
@@ -573,7 +585,10 @@ impl Render for Recurse {
                 }
             }
             None if self.inclusive => {
-                out.push_error("+inclusive needs +path, +collect or +shortest");
+                out.push_error(
+                    BuildErrorKind::MissingClause,
+                    "+inclusive needs +path, +collect or +shortest",
+                );
             }
             None => {}
         }
@@ -671,7 +686,10 @@ impl Render for Graph {
                 if self.step != Step::References
                     && lookup.subjects.iter().any(|(_, field)| field.is_some())
                 {
-                    out.push_error("a FIELD subject belongs to a reference step (`<~`)");
+                    out.push_error(
+                        BuildErrorKind::ConflictingClauses,
+                        "a FIELD subject belongs to a reference step (`<~`)",
+                    );
                 }
                 out.push(&**lookup);
             }

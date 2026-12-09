@@ -1,6 +1,6 @@
 use surrealdb::types::Table;
 
-use crate::{Conditional, Event, Filter, Name, Renderer};
+use crate::{BuildErrorKind, Conditional, Event, Filter, Name, Renderer};
 
 use super::{DefineOptions, Statement, Subquery, impl_define_options, impl_definition};
 
@@ -122,7 +122,10 @@ impl EventMode {
     pub(crate) fn render(self, out: &mut Renderer) {
         if !self.asynchronous {
             if self.retry.is_some() || self.max_depth.is_some() {
-                out.push_error("RETRY and MAXDEPTH apply only to ASYNC events; call `async_`");
+                out.push_error(
+                    BuildErrorKind::MissingClause,
+                    "RETRY and MAXDEPTH apply only to ASYNC events; call `async_`",
+                );
             }
             return;
         }

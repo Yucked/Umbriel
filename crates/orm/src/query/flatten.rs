@@ -2,7 +2,7 @@
 
 use surrealdb::types::Value;
 
-use crate::{Field, NONE, Object, Operator, Setter, ValueLike, render::Checked};
+use crate::{BuildError, BuildErrorKind, Field, NONE, Object, Operator, Setter, ValueLike, render::Checked};
 
 /// The names a model or object stores on its records: its own fields and those of the objects it
 /// flattens. Emitted by `#[model]`.
@@ -129,9 +129,12 @@ impl<T: Object> FlatPatch<T> {
             Value::Object(object) => (object.into_inner(), None),
             other => (
                 Default::default(),
-                Some(format!(
-                    "a flattened object must convert into an object, not {:?}",
-                    other.kind()
+                Some(BuildError::new(
+                    BuildErrorKind::InvalidValue,
+                    format!(
+                        "a flattened object must convert into an object, not {:?}",
+                        other.kind()
+                    ),
                 )),
             ),
         };

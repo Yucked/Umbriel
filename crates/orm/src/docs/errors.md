@@ -22,6 +22,23 @@ such as `begin`, `commit` and `cancel` convert with `?`.
 A unique index conflict has no structured kind in SurrealDB 3.3.4, so it stays a `Statement`
 error.
 
+# Build errors
+
+A query that can't be built fails before anything is sent, with `QueryBuilder`. It holds every
+problem found while rendering, in order, each a [`BuildError`] with a [`BuildErrorKind`]: an
+invalid name, a missing clause, clauses that conflict, a value that can't be written, a record
+or table outside the target, or raw SurrealQL beside bound values. Match on the kind, not the
+message:
+
+```rust
+use umbriel::{BuildErrorKind, Error, Render, statements::use_};
+
+let Err(Error::QueryBuilder(errors)) = use_().to_query() else {
+    panic!("USE needs a namespace or database");
+};
+assert_eq!(errors[0].kind(), BuildErrorKind::MissingClause);
+```
+
 # Retrying
 
 [`Error::retry`] is advice for the caller's own retry policy; Umbriel retries nothing itself.
@@ -35,14 +52,15 @@ error.
 A migration failure takes the advice of the database error it wraps.
 
 ```rust
-use umbriel::{Error, Retry};
+use umbriel::{BuildError, BuildErrorKind, Error, Retry};
 
 /// Whether a failed transaction can simply be run again from its beginning.
 fn can_restart(error: &Error) -> bool {
     error.retry() == Retry::Safe
 }
 
-assert!(!can_restart(&Error::QueryBuilder("no table".to_owned())));
+let error = BuildError::new(BuildErrorKind::MissingClause, "no table");
+assert!(!can_restart(&Error::QueryBuilder(vec![error])));
 ```
 
 **Engine difference.** The advice depends on the structured kind the engine reports. The

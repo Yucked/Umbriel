@@ -1,6 +1,6 @@
 use surrealdb::types::{Duration, Table};
 
-use crate::{Name, Renderer};
+use crate::{BuildErrorKind, Name, Renderer};
 
 use super::{
     DefineOptions, Statement,
@@ -266,7 +266,10 @@ pub(crate) fn push_changefeed(out: &mut Renderer, expiry: Option<&Duration>, ori
             }
         }
         None if original => {
-            out.push_error("INCLUDE ORIGINAL needs a CHANGEFEED");
+            out.push_error(
+                BuildErrorKind::MissingClause,
+                "INCLUDE ORIGINAL needs a CHANGEFEED",
+            );
         }
         None => {}
     }
@@ -351,7 +354,10 @@ impl TableRelation {
 
     fn render(&self, out: &mut Renderer) {
         if self.lightweight && (self.in_.is_empty() || self.out.is_empty()) {
-            out.push_error("a LIGHTWEIGHT relation needs its IN and OUT tables");
+            out.push_error(
+                BuildErrorKind::MissingClause,
+                "a LIGHTWEIGHT relation needs its IN and OUT tables",
+            );
         }
         if !self.in_.is_empty() {
             out.push_str(" IN ").push_joined(&self.in_, " | ");

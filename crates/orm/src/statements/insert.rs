@@ -8,7 +8,7 @@ use std::{
 use surrealdb::types::{SurrealValue, Table, ToSql, Value};
 
 use crate::{
-    DurationLike, Model, Node, Param, Renderer, SchemaGetter, Setter, StoredEdge, TableOf,
+    BuildErrorKind, DurationLike, Model, Node, Param, Renderer, SchemaGetter, Setter, StoredEdge, TableOf,
 };
 
 use super::{
@@ -100,6 +100,7 @@ enum Data {
     Rows {
         fields: Vec<String>,
         rows: Vec<Vec<Value>>,
+        /// Nodes that did not convert into an object.
         errors: Vec<String>,
     },
     /// One object or an array of objects, bound as a value.
@@ -352,11 +353,14 @@ impl<T: Model, R: ReturnMode, C: Cardinality> Statement for InsertStatement<T, R
                 errors,
             } => {
                 for error in errors {
-                    out.push_error(error.as_str());
+                    out.push_error(BuildErrorKind::InvalidValue, error.as_str());
                 }
                 // `INSERT INTO t () VALUES` does not parse.
                 if rows.is_empty() {
-                    out.push_error("an INSERT statement needs at least one record");
+                    out.push_error(
+                        BuildErrorKind::MissingClause,
+                        "an INSERT statement needs at least one record",
+                    );
                 }
                 if let Some(id_column) = fields.iter().position(|field| field == "id") {
                     for row in rows {
@@ -396,7 +400,7 @@ fn check_record_table(id: Option<&Value>, table: &Table, out: &mut Renderer) {
     if let Some(Value::RecordId(id)) = id
         && id.table != *table
     {
-        out.push_error(format!(
+        out.push_error(BuildErrorKind::TableMismatch, format!(
             "record `{}` is not in the table `{}` the records are inserted into",
             id.to_sql(),
             table.as_str()

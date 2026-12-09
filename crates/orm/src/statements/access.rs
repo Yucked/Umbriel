@@ -8,7 +8,7 @@ use std::marker::PhantomData;
 use surrealdb::types::{self, Duration, SurrealValue, Value};
 
 use crate::{
-    Access, Conditional, Error, Executor, Filter, Level, Render, Renderer, Result, User, ValueLike,
+    Access, BuildErrorKind, Conditional, Error, Executor, Filter, Level, Render, Renderer, Result, User, ValueLike,
     execution::execute,
 };
 
@@ -322,7 +322,10 @@ impl<O> Statement for AccessStatement<O> {
                     }
                     // invariant: `purge_expired` and `purge_revoked` each set one of the two.
                     (false, false) => {
-                        out.push_error("ACCESS PURGE needs EXPIRED, REVOKED or both");
+                        out.push_error(
+                            BuildErrorKind::MissingClause,
+                            "ACCESS PURGE needs EXPIRED, REVOKED or both",
+                        );
                     }
                 }
                 if let Some(grace) = &purge.grace {

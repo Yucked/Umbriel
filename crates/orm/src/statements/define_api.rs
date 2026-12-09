@@ -1,7 +1,7 @@
 use surrealdb::types::Value;
 
 use crate::{
-    DurationLike, ObjectLike, Render, Renderer, StrandLike, ValueLike,
+    BuildErrorKind, DurationLike, ObjectLike, Render, Renderer, StrandLike, ValueLike,
     keywords::keywords,
     render::{is_identifier, push_path},
 };
@@ -47,7 +47,7 @@ impl Render for Middleware {
                 }
             }
             _ => {
-                out.push_error(format!(
+                out.push_error(BuildErrorKind::InvalidName, format!(
                     "invalid middleware name `{}`: it must be a function path such as \
                      `api::timeout` or `fn::check`",
                     self.name
@@ -225,7 +225,10 @@ impl ApiAction {
 /// Writes ` FOR @methods`, failing when there are none.
 pub(crate) fn push_methods(out: &mut Renderer, methods: &[ApiMethod]) {
     if methods.is_empty() {
-        out.push_error("an API action needs at least one method");
+        out.push_error(
+            BuildErrorKind::MissingClause,
+            "an API action needs at least one method",
+        );
         return;
     }
     out.push_str(" FOR ")

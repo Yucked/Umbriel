@@ -681,7 +681,7 @@ fn remove(key: &ResourceKey) -> MigrationResult<String> {
             Ok(module) => rendered(key, &remove_module(module)),
             Err(error) => Err(MigrationError::InvalidStatement {
                 key: key.clone(),
-                errors: vec![error.to_string()],
+                errors: vec![error],
             }),
         },
         ResourceKind::Function => rendered(key, &remove_function(name)),

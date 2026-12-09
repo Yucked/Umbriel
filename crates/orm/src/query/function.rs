@@ -3,7 +3,7 @@ use std::{borrow::Cow, fmt, marker::PhantomData, str::FromStr};
 use surrealdb::types::SurrealValue;
 
 use crate::{
-    Aliasable, Executor, Param, Render, Renderer, Result, Runnable, ValueLike,
+    Aliasable, BuildErrorKind, Executor, Param, Render, Renderer, Result, Runnable, ValueLike,
     kinds::{self, KindOf},
     render::push_path,
     statements::return_,
@@ -211,7 +211,7 @@ impl<K: KindOf> PartialEq for Function<K> {
 impl<K: KindOf> Render for Function<K> {
     fn render(&self, out: &mut Renderer) {
         if let Some((given, left_out)) = self.optionals.misplaced {
-            out.push_error(format!(
+            out.push_error(BuildErrorKind::MissingClause, format!(
                 "the optional argument `{given}` is given without `{left_out}` before it; \
                  SurrealDB reads arguments by position, so give `{left_out}` too"
             ));
@@ -251,6 +251,7 @@ impl<K: KindOf> Render for Function<K> {
             let body = body.trim();
             if !crate::functions::is_one_block(body) {
                 out.push_error(
+                    BuildErrorKind::InvalidValue,
                     "a script body must be one `{ … }` block, as SurrealDB's script lexer reads \
                      it",
                 );

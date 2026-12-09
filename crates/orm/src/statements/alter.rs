@@ -11,7 +11,7 @@
 use surrealdb::types::{Duration, Kind, Table, Value};
 
 use crate::{
-    Block, Conditional, Event, Field, Filter, FunctionPath, Ident, Name, Param, Renderer,
+    Block, BuildErrorKind, Conditional, Event, Field, Filter, FunctionPath, Ident, Name, Param, Renderer,
     TableIndex, ValueLike, render::push_function_path,
 };
 
@@ -55,7 +55,10 @@ impl<T> Change<T> {
     ) {
         match (&self.set, self.drop) {
             (Some(_), true) => {
-                out.push_error(format!("ALTER cannot both set and drop {keyword}"));
+                out.push_error(
+                    BuildErrorKind::ConflictingClauses,
+                    format!("ALTER cannot both set and drop {keyword}"),
+                );
             }
             (Some(value), false) => render_set(value, out),
             (None, true) => {
@@ -265,7 +268,10 @@ impl Statement for AlterTableStatement {
             None => {}
         }
         if self.include_original && self.changefeed.set.is_none() {
-            out.push_error("INCLUDE ORIGINAL needs a CHANGEFEED");
+            out.push_error(
+                BuildErrorKind::MissingClause,
+                "INCLUDE ORIGINAL needs a CHANGEFEED",
+            );
         }
         self.changefeed.render(out, "CHANGEFEED", |expiry, out| {
             push_changefeed(out, Some(expiry), self.include_original);
@@ -456,7 +462,10 @@ impl Statement for AlterFieldStatement {
             && let Some(kind) = &self.type_.set
             && !kind_contains_object(kind)
         {
-            out.push_error("FLEXIBLE needs a TYPE that admits an object");
+            out.push_error(
+                BuildErrorKind::ConflictingClauses,
+                "FLEXIBLE needs a TYPE that admits an object",
+            );
         }
         self.flexible.render(out, "FLEXIBLE", |(), out| {
             out.push_str(" FLEXIBLE");
@@ -795,7 +804,10 @@ impl Statement for AlterFunctionStatement {
                 out.push_str(" ").push(body);
             }
             (None, Some(_)) => {
-                out.push_error("ALTER FUNCTION writes a return type only with its signature");
+                out.push_error(
+                    BuildErrorKind::MissingClause,
+                    "ALTER FUNCTION writes a return type only with its signature",
+                );
             }
             (None, None) => {}
         }
@@ -967,7 +979,10 @@ impl Statement for AlterSequenceStatement {
         out.push(&self.name);
         match (&self.timeout.set, self.timeout.drop) {
             (Some(_), true) => {
-                out.push_error("ALTER cannot both set and drop TIMEOUT");
+                out.push_error(
+                    BuildErrorKind::ConflictingClauses,
+                    "ALTER cannot both set and drop TIMEOUT",
+                );
             }
             (Some(timeout), false) => {
                 out.push_str(" TIMEOUT ").push(timeout);
@@ -1156,7 +1171,7 @@ impl Statement for AlterApiStatement {
                 .iter()
                 .any(|action| action.methods.contains(method))
         }) {
-            out.push_error(format!(
+            out.push_error(BuildErrorKind::ConflictingClauses, format!(
                 "ALTER cannot both set and drop the action of {method}"
             ));
         }

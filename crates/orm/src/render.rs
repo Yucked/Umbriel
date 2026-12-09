@@ -11,7 +11,7 @@ use std::{fmt, fmt::Write as _, mem, sync::Arc};
 
 use surrealdb::types::{SqlFormat, ToSql, Value, Variables};
 
-use crate::{Error, Result};
+use crate::{BuildError, BuildErrorKind, Error, Result};
 
 /// Prefix of the parameter names allocated for bound values. Caller-named parameters may not
 /// start with it.
@@ -34,7 +34,7 @@ pub struct Renderer {
     vars: Variables,
     bound: usize,
     mode: Mode,
-    errors: Vec<String>,
+    errors: Vec<BuildError>,
     /// Whether caller-written SurrealQL is part of the query. Such text could name a generated
     /// parameter, so a query holding it may bind no values.
     raw: bool,
@@ -59,7 +59,10 @@ impl Renderer {
     /// a transaction written inside another, through a chain, block or statement, fails the query.
     pub(crate) fn push_transaction(&mut self, write: impl FnOnce(&mut Self)) -> &mut Self {
         if self.in_transaction {
-            self.push_error("a transaction cannot contain another transaction");
+            self.push_error(
+                BuildErrorKind::ConflictingClauses,
+                "a transaction cannot contain another transaction",
+            );
         }
         let outer = std::mem::replace(&mut self.in_transaction, true);
         write(self);
@@ -82,7 +85,7 @@ impl Renderer {
     /// Appends an identifier, escaped when it is not a plain SurrealQL identifier.
     pub(crate) fn push_ident(&mut self, name: &str) -> &mut Self {
         if name.is_empty() {
-            self.push_error("identifiers cannot be empty");
+            self.push_error(BuildErrorKind::InvalidName, "identifiers cannot be empty");
         }
         write_ident(&mut self.sql, name);
         self
@@ -173,22 +176,35 @@ impl Renderer {
         self
     }
 
-    /// Records an error that makes the query fail before it is executed.
-    pub(crate) fn push_error(&mut self, error: impl Into<String>) -> &mut Self {
-        self.errors.push(error.into());
+    /// Records an error of `kind` that makes the query fail before it is executed.
+    pub(crate) fn push_error(
+        &mut self,
+        kind: BuildErrorKind,
+        message: impl Into<String>,
+    ) -> &mut Self {
+        self.push_build_error(BuildError::new(kind, message))
+    }
+
+    /// Records an error found while building a node, before it was rendered.
+    pub(crate) fn push_build_error(&mut self, error: BuildError) -> &mut Self {
+        self.errors.push(error);
         self
     }
 
     /// The parameterised query and its variables, or the errors recorded while rendering it.
-    fn into_query(self) -> Result<Query> {
-        if !self.errors.is_empty() {
-            return Err(Error::QueryBuilder(self.errors.join("; ")));
-        }
+    fn into_query(mut self) -> Result<Query> {
         if self.raw && self.bound > 0 {
-            return Err(Error::QueryBuilder(format!(
-                "raw SurrealQL cannot share a query with bound values: it could refer to their \
-                 generated `${GENERATED_PARAM_PREFIX}…` parameters; run it as a query of its own"
-            )));
+            self.push_error(
+                BuildErrorKind::RawWithBoundValues,
+                format!(
+                    "raw SurrealQL cannot share a query with bound values: it could refer to \
+                     their generated `${GENERATED_PARAM_PREFIX}…` parameters; run it as a query \
+                     of its own"
+                ),
+            );
+        }
+        if !self.errors.is_empty() {
+            return Err(Error::QueryBuilder(self.errors));
         }
         Ok(Query {
             sql: self.sql,
@@ -199,7 +215,7 @@ impl Renderer {
 
 /// Renders `node` with its values inline, returning the text, the errors found in it, and whether
 /// it contains caller-written raw text.
-pub(crate) fn render_inline(node: &(impl Render + ?Sized)) -> (String, Vec<String>, bool) {
+pub(crate) fn render_inline(node: &(impl Render + ?Sized)) -> (String, Vec<BuildError>, bool) {
     let mut renderer = Renderer::new(Mode::Inline);
     node.render(&mut renderer);
     (renderer.sql, renderer.errors, renderer.raw)
@@ -319,11 +335,11 @@ impl PartialEq for Fragment {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Checked<N> {
     node: N,
-    error: Option<String>,
+    error: Option<BuildError>,
 }
 
 impl<N> Checked<N> {
-    pub(crate) fn new(node: N, error: Option<String>) -> Self {
+    pub(crate) fn new(node: N, error: Option<BuildError>) -> Self {
         Self { node, error }
     }
 }
@@ -331,7 +347,7 @@ impl<N> Checked<N> {
 impl<N: Render> Render for Checked<N> {
     fn render(&self, out: &mut Renderer) {
         if let Some(error) = &self.error {
-            out.push_error(error.as_str());
+            out.push_build_error(error.clone());
         }
         out.push(&self.node);
     }
@@ -399,7 +415,7 @@ pub(crate) fn is_identifier(segment: &str) -> bool {
 /// query and nothing of it is written, so a name cannot carry SurrealQL of its own.
 pub(crate) fn push_path(out: &mut Renderer, prefix: &str, path: &str) -> bool {
     if !path.split("::").all(is_identifier) {
-        out.push_error(format!(
+        out.push_error(BuildErrorKind::InvalidName, format!(
             "invalid function name `{path}`: each `::`-separated part must be an identifier \
              ([A-Za-z_][A-Za-z0-9_]*)"
         ));
@@ -414,7 +430,7 @@ pub(crate) fn push_path(out: &mut Renderer, prefix: &str, path: &str) -> bool {
 /// write `fn::fn::…`, itself a valid path, for a caller who passed the full name.
 pub(crate) fn push_function_path(out: &mut Renderer, name: &str) -> bool {
     if name.split("::").next() == Some("fn") {
-        out.push_error(format!(
+        out.push_error(BuildErrorKind::InvalidName, format!(
             "invalid function name `{name}`: pass the name without `fn::`"
         ));
         return false;

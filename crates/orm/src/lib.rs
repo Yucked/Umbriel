@@ -22,7 +22,7 @@ mod traits;
 pub mod validators;
 
 pub use data_model::{Cast, Constant, cast, cast_dynamic};
-pub use errors::{Error, Result, Retry, StatementContext};
+pub use errors::{BuildError, BuildErrorKind, Error, Result, Retry, StatementContext};
 pub use execution::{Executor, RowStream, StatementIndex, StreamEvent};
 pub use functions::count;
 pub use query::access::{JwtAlgorithm, Level, OnDatabase, OnLevel, OnNamespace, OnRoot};

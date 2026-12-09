@@ -2,7 +2,7 @@ use std::{borrow::Cow, collections::HashSet};
 
 use surrealdb::types::Kind;
 
-use crate::{Param, Render, Renderer, ValueLike};
+use crate::{BuildErrorKind, Param, Render, Renderer, ValueLike};
 
 /// A SurrealQL closure, `|$n| $n * 2`, built by [`closure`].
 ///
@@ -68,7 +68,8 @@ impl Closure {
         self
     }
 
-    /// The first reason the closure cannot be written, if any.
+    /// The first reason the closure cannot be written, if any: each is a parameter name that
+    /// cannot be used.
     fn error(&self) -> Option<String> {
         if let Some(name) = self.unknown.first() {
             return Some(format!(
@@ -103,7 +104,7 @@ fn push_param_kind(out: &mut Renderer, kind: &Kind) {
 impl Render for Closure {
     fn render(&self, out: &mut Renderer) {
         if let Some(error) = self.error() {
-            out.push_error(error);
+            out.push_error(BuildErrorKind::InvalidName, error);
             return;
         }
         out.push_str("|");

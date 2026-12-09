@@ -4,7 +4,7 @@
 use std::marker::PhantomData;
 
 use crate::{
-    Access, DurationLike, JwtAlgorithm, Name, OnDatabase, OnLevel, OnNamespace, OnRoot, Raw,
+    Access, BuildErrorKind, DurationLike, JwtAlgorithm, Name, OnDatabase, OnLevel, OnNamespace, OnRoot, Raw,
     Render, Renderer, StrandLike,
 };
 
@@ -308,6 +308,7 @@ impl<L: OnLevel> Statement for DefineAccessStatement<L> {
             }
             None => {
                 out.push_error(
+                    BuildErrorKind::MissingClause,
                     "DEFINE ACCESS needs a type: `record`, `jwt`, `bearer_for_user` or \
                      `bearer_for_record`",
                 );
@@ -509,10 +510,16 @@ impl Render for JwtAccess {
                 out.push_str(" URL ").push(url);
             }
             (_, _, Some(_)) => {
-                out.push_error("JWT access takes either `algorithm` and `key`, or `url`, not both");
+                out.push_error(
+                    BuildErrorKind::ConflictingClauses,
+                    "JWT access takes either `algorithm` and `key`, or `url`, not both",
+                );
             }
             _ => {
-                out.push_error("JWT access needs `algorithm` and `key`, or `url`");
+                out.push_error(
+                    BuildErrorKind::MissingClause,
+                    "JWT access needs `algorithm` and `key`, or `url`",
+                );
             }
         }
 
@@ -528,6 +535,7 @@ impl Render for JwtAccess {
                     .is_some_and(|verifying| verifying != *algorithm)
                 {
                     out.push_error(
+                        BuildErrorKind::ConflictingClauses,
                         "the issuer's algorithm must be the verifying algorithm; leave it out \
                          with `with_issuer_key`",
                     );

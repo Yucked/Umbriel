@@ -6,7 +6,7 @@ use std::{fmt, marker::PhantomData};
 use surrealdb::types::{self, SurrealValue, Table, Value};
 
 use crate::{
-    Aliasable, All, Conditional, DatetimeLike, DurationLike, Executor, Field, Filter, Function,
+    Aliasable, All, BuildErrorKind, Conditional, DatetimeLike, DurationLike, Executor, Field, Filter, Function,
     LinkPath, Links, Model, NumberLike, Projections, RecordId, RecordRange, Render, Renderer,
     Result, ValueLike,
     kinds::KindOf,
@@ -744,6 +744,7 @@ impl SelectStatementInit {
         if !self.split.is_empty() {
             if grouped {
                 out.push_error(
+                    BuildErrorKind::ConflictingClauses,
                     "SPLIT and GROUP cannot be combined in one SELECT; split or group in a subquery",
                 );
             }
@@ -758,7 +759,10 @@ impl SelectStatementInit {
 
         if self.order_rand {
             if !self.order_by.is_empty() {
-                out.push_error("ORDER BY RAND() cannot be combined with ordering by fields");
+                out.push_error(
+                    BuildErrorKind::ConflictingClauses,
+                    "ORDER BY RAND() cannot be combined with ordering by fields",
+                );
             }
             out.push_str(" ORDER BY RAND()");
         } else if !self.order_by.is_empty() {
@@ -815,10 +819,16 @@ impl SelectStatementInit {
             (self.tempfiles, "TEMPFILES"),
         ];
         for (_, clause) in unsupported.iter().filter(|(present, _)| *present) {
-            out.push_error(format!("LIVE SELECT does not take {clause}"));
+            out.push_error(
+                BuildErrorKind::ConflictingClauses,
+                format!("LIVE SELECT does not take {clause}"),
+            );
         }
         if self.targets.len() != 1 {
-            out.push_error("LIVE SELECT takes exactly one table");
+            out.push_error(
+                BuildErrorKind::InvalidValue,
+                "LIVE SELECT takes exactly one table",
+            );
         }
 
         out.push_str("LIVE SELECT ");
@@ -827,7 +837,10 @@ impl SelectStatementInit {
                 && self.projections.len() == 1
                 && self.projections.iter().all(ValueLike::is_all);
             if !all {
-                out.push_error("LIVE SELECT DIFF replaces the projection, which must be `*`");
+                out.push_error(
+                    BuildErrorKind::ConflictingClauses,
+                    "LIVE SELECT DIFF replaces the projection, which must be `*`",
+                );
             }
             out.push_str("DIFF");
         } else {
@@ -847,20 +860,27 @@ impl SelectStatementInit {
 
     /// The combinations SurrealDB documents `FOR UPDATE` as refusing.
     fn push_for_update_errors(&self, grouped: bool, out: &mut Renderer) {
-        if !self.record_targets {
-            out.push_error("FOR UPDATE needs record id targets, not tables, ranges or subqueries");
-        }
-        if self.version.is_some() {
-            out.push_error("FOR UPDATE cannot be combined with VERSION");
-        }
-        if grouped {
-            out.push_error("FOR UPDATE cannot be combined with GROUP");
-        }
-        if !self.split.is_empty() {
-            out.push_error("FOR UPDATE cannot be combined with SPLIT");
-        }
-        if self.limit.is_some() && self.targets.len() > 1 {
-            out.push_error("FOR UPDATE cannot be combined with LIMIT over several targets");
+        let conflicts = [
+            (
+                !self.record_targets,
+                "FOR UPDATE needs record id targets, not tables, ranges or subqueries",
+            ),
+            (
+                self.version.is_some(),
+                "FOR UPDATE cannot be combined with VERSION",
+            ),
+            (grouped, "FOR UPDATE cannot be combined with GROUP"),
+            (
+                !self.split.is_empty(),
+                "FOR UPDATE cannot be combined with SPLIT",
+            ),
+            (
+                self.limit.is_some() && self.targets.len() > 1,
+                "FOR UPDATE cannot be combined with LIMIT over several targets",
+            ),
+        ];
+        for (_, message) in conflicts.into_iter().filter(|(present, _)| *present) {
+            out.push_error(BuildErrorKind::ConflictingClauses, message);
         }
     }
 }

@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use surrealdb::types::File;
 
-use crate::{Error, Render, Renderer, Result, render::is_identifier};
+use crate::{BuildError, BuildErrorKind, Render, Renderer, render::is_identifier};
 
 use super::{
     DefineOptions, Statement,
@@ -31,7 +31,7 @@ pub enum ModuleName {
 /// an identifier.
 fn push_silo(out: &mut Renderer, organisation: &str, package: &str, version: (u32, u32, u32)) {
     if !is_identifier(organisation) || !is_identifier(package) {
-        out.push_error(format!(
+        out.push_error(BuildErrorKind::InvalidName, format!(
             "invalid silo package `{organisation}::{package}`: each part must be an identifier \
              ([A-Za-z_][A-Za-z0-9_]*)"
         ));
@@ -54,7 +54,7 @@ fn push_silo(out: &mut Renderer, organisation: &str, package: &str, version: (u3
 /// Writes `mod::<name>`, failing when the name is not an identifier.
 fn push_module(out: &mut Renderer, name: &str) -> bool {
     if !is_identifier(name) {
-        out.push_error(format!(
+        out.push_error(BuildErrorKind::InvalidName, format!(
             "invalid module name `{name}`: it must be an identifier ([A-Za-z_][A-Za-z0-9_]*)"
         ));
         return false;
@@ -81,10 +81,15 @@ impl Render for ModuleName {
 /// Parses the name `INFO` keys a module by: `mod::<name>` or
 /// `silo::<organisation>::<package>::<major.minor.patch>`.
 impl FromStr for ModuleName {
-    type Err = Error;
+    type Err = BuildError;
 
-    fn from_str(name: &str) -> Result<Self> {
-        let invalid = || Error::QueryBuilder(format!("`{name}` is not a module name"));
+    fn from_str(name: &str) -> Result<Self, BuildError> {
+        let invalid = || {
+            BuildError::new(
+                BuildErrorKind::InvalidName,
+                format!("`{name}` is not a module name"),
+            )
+        };
         if let Some(module) = name.strip_prefix("mod::") {
             return Ok(Self::Module(module.to_owned()));
         }
@@ -220,7 +225,7 @@ impl Statement for DefineModuleStatement {
             // its character set is refused rather than escaped.
             Executable::File(file) => {
                 if !is_file_part(file.bucket(), false) || !is_file_part(file.key(), true) {
-                    out.push_error(format!(
+                    out.push_error(BuildErrorKind::InvalidName, format!(
                         "invalid file pointer for module `{name}`: a bucket may only contain \
                          letters, digits, `_`, `-` and `.`, and a key also `/`",
                         name = self.name.as_deref().unwrap_or_default()

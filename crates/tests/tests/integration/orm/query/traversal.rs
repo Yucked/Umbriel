@@ -107,7 +107,14 @@ fn a_path_without_a_graph_step_is_refused() {
         traverse(Person::with(Person::id("alice"))),
     ] {
         assert!(
-            matches!(&result, Err(umbriel::Error::QueryBuilder(_))),
+            matches!(
+                &result,
+                Err(umbriel::Error::QueryBuilder(errors))
+                    if errors[..] == [umbriel::BuildError::new(
+                        umbriel::BuildErrorKind::MissingClause,
+                        "a traversal needs at least one graph step, such as `.knows__(E)`",
+                    )]
+            ),
             "{result:?}"
         );
     }
