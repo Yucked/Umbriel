@@ -353,13 +353,6 @@ mod rendering {
         for (statement, expected) in cases {
             assert_sql(&statement, expected);
         }
-        assert!(
-            alter_index("note_body")
-                .comment("Bodies")
-                .to_query()
-                .is_err(),
-            "the table is required"
-        );
     }
 
     #[test]

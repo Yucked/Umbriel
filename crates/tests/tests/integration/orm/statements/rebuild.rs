@@ -17,10 +17,6 @@ fn rebuild_renders_every_option() {
             .concurrently(),
         "REBUILD INDEX IF EXISTS note_body ON TABLE note CONCURRENTLY;",
     );
-    assert!(
-        rebuild_index("note_body").to_query().is_err(),
-        "the table is required"
-    );
 }
 
 /// A note under a full-text index over an analyzer that keeps case.

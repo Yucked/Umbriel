@@ -5,7 +5,8 @@ use surrealdb::types::Kind;
 use umbriel::{
     Field, Operatable, Param, Render, Runnable, chain,
     statements::{
-        DefineFunctionStatement, FunctionArgument, define_function, remove_function, return_,
+        DefineFunctionInit, DefineFunctionStatement, FunctionArgument, define_function,
+        remove_function, return_,
     },
 };
 use umbriel_tests::*;
@@ -26,12 +27,22 @@ const HOSTILE: [&str; 10] = [
 
 fn add_one(name: &str) -> DefineFunctionStatement {
     let x = Param::new("x");
-    define_function(name)
-        .arguments(vec![FunctionArgument {
-            name: x.clone(),
-            type_: Kind::Int,
-        }])
+    signature(name).body(chain(return_(Field::from(&x).add(1))))
+}
+
+/// `add_one`, declared to return `kind`.
+fn add_one_returning(name: &str, kind: Kind) -> DefineFunctionStatement {
+    let x = Param::new("x");
+    signature(name)
+        .returns(kind)
         .body(chain(return_(Field::from(&x).add(1))))
+}
+
+fn signature(name: &str) -> DefineFunctionInit {
+    define_function(name).arguments(vec![FunctionArgument {
+        name: Param::new("x"),
+        type_: Kind::Int,
+    }])
 }
 
 #[test]
@@ -48,8 +59,7 @@ fn a_path_of_identifiers_renders_on_both_builders() {
 
 #[test]
 fn a_return_kind_and_permissions_render_in_the_parsed_order() {
-    let sql = add_one("add_one")
-        .returns(Kind::Int)
+    let sql = add_one_returning("add_one", Kind::Int)
         .comment("adds one")
         .permissions_where(Param::new("auth").is_not(umbriel::NONE))
         .to_debug_sql();
@@ -89,23 +99,16 @@ async fn permissions_decide_what_a_record_user_calls() {
     );
 }
 
-#[test]
-fn a_definition_without_a_body_fails_to_render() {
-    assert_render_error(&define_function("add_one"), "needs a body");
-}
-
 /// SurrealDB checks the returned value against the declared kind.
 #[tokio::test]
 async fn a_return_kind_is_enforced() {
     let (db, _guard) = db().await;
-    add_one("add_one")
-        .returns(Kind::String)
+    add_one_returning("add_one", Kind::String)
         .run(&db)
         .await
         .expect("the function is defined");
     assert!(!succeeds(&db, "RETURN fn::add_one(41);").await);
-    add_one("add_one")
-        .returns(Kind::Int)
+    add_one_returning("add_one", Kind::Int)
         .overwrite()
         .run(&db)
         .await

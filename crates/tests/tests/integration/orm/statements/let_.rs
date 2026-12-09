@@ -29,13 +29,6 @@ fn a_typed_let_renders_the_value_type() {
     );
 }
 
-#[test]
-fn a_let_without_a_value_fails_to_render() {
-    assert_render_error(&let_("count"), "needs a value");
-    assert_render_error(&let_("count").typed::<i64>(), "needs a value");
-    assert_sql(&let_("count").equal_to(5), "LET $count = 5;");
-}
-
 #[tokio::test]
 async fn a_typed_let_accepts_its_type() {
     let (db, _guard) = db().await;
