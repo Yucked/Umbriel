@@ -125,8 +125,7 @@ accept a model with one; use `content`, a patch or individual setters instead.
 
 # Record operations
 
-Bring [`SurrealRead`] (reads), [`SurrealCrud`] (writes) and, to create nodes, [`SurrealCrudNode`]
-into scope. Each operation borrows an [`Executor`] and returns [`Result`].
+Bring [`SurrealRead`] (reads) and [`SurrealCrud`] (writes, and `create` for nodes) into scope. Each operation borrows an [`Executor`] and returns [`Result`].
 
 | Operation | Call | Runs | Result |
 | --- | --- | --- | --- |

@@ -28,7 +28,7 @@ credential types are in [`opt::auth`](crate::opt::auth).
 use std::sync::Arc;
 
 use umbriel::{
-    All, Executor, Model, RecordId, Result, Surreal, SurrealCrud, SurrealCrudNode,
+    All, Executor, Model, RecordId, Result, Surreal, SurrealCrud,
     engine::any::{self, Any},
     model,
     statements::{Returning, select},

@@ -49,7 +49,7 @@ An open SDK [`Transaction`](crate::Transaction) is an `Executor`, so statements 
 run inside it, across several requests, and persist only when it commits:
 
 ```rust,no_run
-use umbriel::{Model, RecordId, Result, Surreal, SurrealCrudNode, engine::any::Any, model};
+use umbriel::{Model, RecordId, Result, Surreal, SurrealCrud, engine::any::Any, model};
 
 #[model(node, table = "user")]
 pub struct User {

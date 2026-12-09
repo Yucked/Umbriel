@@ -136,7 +136,7 @@ pub trait Links: Model {
 /// Reads of a model's records, run through the SDK's typed methods, plus statement builders for
 /// queries over the model's table. Every model has them, views included.
 ///
-/// The record operations here and in [`SurrealCrud`] and [`SurrealCrudNode`] take any
+/// The record operations here and in [`SurrealCrud`] take any
 /// [`Executor`]: a client, or an open SDK transaction they then run inside.
 pub trait SurrealRead: Model + Send {
     /// Fetches a record by id.
@@ -377,15 +377,17 @@ pub trait SurrealCrud: SurrealRead + Writable {
     fn delete_where(filter: impl Conditional + Clone) -> DeleteStatement<Self> {
         TableOf::<Self>::default().delete_where(filter)
     }
-}
 
-impl<T> SurrealCrud for T where T: Writable + Send {}
-
-/// Record operations for nodes.
-pub trait SurrealCrudNode: Node + Send {
     /// Creates the record with this model's id (`CREATE … CONTENT`), returning the stored
-    /// record. Fails if a record with the same id already exists.
-    fn create(self, db: &impl Executor) -> impl Future<Output = Result<Self>> + Send {
+    /// record. Only nodes: an edge is created by relating its endpoints.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::RecordExists`] when a record with the same id already exists.
+    fn create(self, db: &impl Executor) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Node,
+    {
         async move {
             let id = types::RecordId::from(self.record_id());
             let what = id.to_sql();
@@ -398,7 +400,7 @@ pub trait SurrealCrudNode: Node + Send {
     }
 }
 
-impl<T> SurrealCrudNode for T where T: Node + Send {}
+impl<T> SurrealCrud for T where T: Writable + Send {}
 
 /// Node is a trait signifying a node in the graph
 #[diagnostic::on_unimplemented(

@@ -73,7 +73,7 @@ pub use traits::db_resources::DbResources;
 pub use traits::general::{AllGetter, Conditional, Queryable};
 pub use traits::model::{
     Deletable, Edge, FieldMetadata, FieldPlacement, Links, Model, Node, Object, SchemaGetter,
-    StoredEdge, SurrealCrud, SurrealCrudNode, SurrealRead, Writable,
+    StoredEdge, SurrealCrud, SurrealRead, Writable,
 };
 pub use traits::patch_op::{PatchOp, PatchOpConversionError, Patchable};
 pub use traits::raw::Raw;
@@ -329,7 +329,7 @@ pub mod prelude {
         All, Conditional, E, Edge, Error, Executor, Field, Filter, LinkMany, LinkOne, LinkSelf,
         Model, NONE, NULL, Node, Object, Operatable, Param, Raw, RecordId, Relate, Render, Result,
         Runnable, SchemaGetter, SetterArray, SetterAssignable, SetterNumeric, SurrealCrud,
-        SurrealCrudNode, SurrealRead, Table, block, chain, cond, model, transaction, where_,
+        SurrealRead, Table, block, chain, cond, model, transaction, where_,
     };
 }
 
