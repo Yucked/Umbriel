@@ -6322,6 +6322,7 @@ dependencies = [
  "pretty_env_logger",
  "sha2 0.11.0",
  "surrealdb",
+ "surrealdb-syn",
  "thiserror",
  "tokio",
  "umbriel-macros",
