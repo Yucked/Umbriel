@@ -8,7 +8,11 @@ use umbriel_tests::{support::statements::*, *};
 #[test]
 fn non_finite_index_options_fail_to_render() {
     let doc = || define_index("doc_index").on_table(Table::from("doc"));
-    for (k1, b) in [(f32::NAN, 0.75), (1.2, f32::INFINITY), (f32::NEG_INFINITY, 0.75)] {
+    for (k1, b) in [
+        (f32::NAN, 0.75),
+        (1.2, f32::INFINITY),
+        (f32::NEG_INFINITY, 0.75),
+    ] {
         assert_render_error(
             &doc()
                 .fields(Field::new("content"))
@@ -28,7 +32,9 @@ fn non_finite_index_options_fail_to_render() {
         "level multiplier",
     );
     assert_render_error(
-        &doc().fields(embedding()).diskann(diskann(4).alpha(f64::NAN)),
+        &doc()
+            .fields(embedding())
+            .diskann(diskann(4).alpha(f64::NAN)),
         "DiskANN alpha",
     );
 }

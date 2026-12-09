@@ -278,7 +278,10 @@ mod record_operations {
             .await
             .expect("deleted");
         assert_eq!(
-            deleted.into_iter().map(|ship| ship.name).collect::<Vec<_>>(),
+            deleted
+                .into_iter()
+                .map(|ship| ship.name)
+                .collect::<Vec<_>>(),
             ["Apollo 11"]
         );
         let (): () = SpaceShip::delete_where(name.contains("Apollo"))

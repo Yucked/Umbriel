@@ -10,7 +10,10 @@ use umbriel_tests::{support::query::*, *};
 async fn get_data_of_decodes_the_chosen_statement() {
     let (db, _guard) = db().await;
     let query = chain(let_("x").equal_to(41))
-        .chain(create::<SpaceShip>(SpaceShip::table()).set(SpaceShip::schema().name.equal_to("Apollo")))
+        .chain(
+            create::<SpaceShip>(SpaceShip::table())
+                .set(SpaceShip::schema().name.equal_to("Apollo")),
+        )
         .chain(return_(Param::new("x").add(1)));
 
     let first: Option<i64> = query.get_data(&db).await.expect("ran");

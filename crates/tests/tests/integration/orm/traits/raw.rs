@@ -8,8 +8,11 @@ use umbriel_tests::{support::query::*, *};
 #[tokio::test]
 async fn a_generated_definition_shares_a_query_with_bound_values() {
     let (db, _guard) = db().await;
-    let query = chain(User::define_table())
-        .chain(select(All).from(Table::from("user")).where_(Field::new("name").equal("Alice")));
+    let query = chain(User::define_table()).chain(
+        select(All)
+            .from(Table::from("user"))
+            .where_(Field::new("name").equal("Alice")),
+    );
     let rendered = query.to_query().expect("a definition is not raw text");
     assert!(rendered.sql().contains("$_p0"), "{}", rendered.sql());
     query.run(&db).await.expect("ran");

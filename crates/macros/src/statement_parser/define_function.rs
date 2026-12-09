@@ -119,7 +119,12 @@ fn parse_kind_and_body(input: ParseStream) -> syn::Result<(FieldTypeParser, Body
         Some(TokenTree::Group(group)) if group.delimiter() == proc_macro2::Delimiter::Brace => {
             syn::parse2::<Body>(TokenTree::Group(group).into())?
         }
-        _ => return Err(syn::Error::new(span, "expected a return kind, then the body in braces")),
+        _ => {
+            return Err(syn::Error::new(
+                span,
+                "expected a return kind, then the body in braces",
+            ));
+        }
     };
     if tokens.is_empty() {
         return Err(syn::Error::new(span, "expected a return kind after `->`"));

@@ -38,12 +38,12 @@ mod compiles_root_exports {
         RecordAccessDefinition, RecordId, RecordIdLike, RecordKey, RecordRange, Recurse, Reference,
         Relate, Render, Renderer, Result, Retry, RowStream, Runnable, SchemaGetter, SetLike,
         Setter, SetterArg, SetterArray, SetterAssignable, SetterNumeric, ShortestTarget,
-        StatementContext, StatementIndex, Stats, StoredFields, StrandLike, StreamEvent, Surreal, SurrealCrud,
-        SurrealCrudNode, SurrealRead, Table, TableIndex, TableLike, TableOf, TableResources,
-        TableSpec, Tables, Transaction, User, ValueLike, WithStats, Writable, WritableModels,
-        any_other_edges, block, bracket, cast, cast_dynamic, chain, closure, cond, count,
-        define_function, engine, for_, functions, index, kinds, model, negate, not, opt, parse,
-        pick, query, query_raw, statements, transaction, truthy, types, validators, where_,
+        StatementContext, StatementIndex, Stats, StoredFields, StrandLike, StreamEvent, Surreal,
+        SurrealCrud, SurrealCrudNode, SurrealRead, Table, TableIndex, TableLike, TableOf,
+        TableResources, TableSpec, Tables, Transaction, User, ValueLike, WithStats, Writable,
+        WritableModels, any_other_edges, block, bracket, cast, cast_dynamic, chain, closure, cond,
+        count, define_function, engine, for_, functions, index, kinds, model, negate, not, opt,
+        parse, pick, query, query_raw, statements, transaction, truthy, types, validators, where_,
     };
     use umbriel::{
         access, action, after, auth, before, event, file, input, parent, reference, request,

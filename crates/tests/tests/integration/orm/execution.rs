@@ -517,9 +517,11 @@ mod checking {
             let query = Raw::new(
                 "BEGIN TRANSACTION; CREATE person:dave; CANCEL TRANSACTION; RETURN 'done';",
             );
-            for selector in [umbriel::StatementIndex::At(3), umbriel::StatementIndex::Last] {
-                let done: Option<String> =
-                    query.get_data_of(&db, selector).await.expect("success");
+            for selector in [
+                umbriel::StatementIndex::At(3),
+                umbriel::StatementIndex::Last,
+            ] {
+                let done: Option<String> = query.get_data_of(&db, selector).await.expect("success");
                 assert_eq!(done.as_deref(), Some("done"), "{selector:?}");
             }
             let cancelled: Option<String> = query
