@@ -399,21 +399,21 @@ impl Codegen<'_> {
         let model_generics = model_attributes.generics().to_basic_generics_ref();
         let (impl_generics, ty_generics, where_clause) = model_generics.split_for_impl();
         let wrapper = quote!(#field_wrapper #ty_generics);
-        let (with_operand, operand) = generics_with_operand(
-            model_generics,
-            quote!(::std::convert::Into<#crate_name::NumberLike>),
-        );
-        let (operand_impl_generics, _, _) = with_operand.split_for_impl();
-
-        // Arithmetic is the field's own, written once in `umbriel`.
+        // Arithmetic is the field's own, written once in `umbriel`; each operator takes the right
+        // operands `Field`'s does.
         let arithmetic = [
-            (quote!(Add), quote!(add)),
-            (quote!(Sub), quote!(sub)),
-            (quote!(Mul), quote!(mul)),
-            (quote!(Div), quote!(div)),
+            (quote!(Add), quote!(add), quote!(AddendLike)),
+            (quote!(Sub), quote!(sub), quote!(SubtrahendLike)),
+            (quote!(Mul), quote!(mul), quote!(NumberLike)),
+            (quote!(Div), quote!(div), quote!(NumberLike)),
         ]
         .into_iter()
-        .map(|(op, method)| {
+        .map(|(op, method, operand_type)| {
+            let (with_operand, operand) = generics_with_operand(
+                model_generics,
+                quote!(::std::convert::Into<#crate_name::#operand_type>),
+            );
+            let (operand_impl_generics, _, _) = with_operand.split_for_impl();
             quote!(
                 impl #operand_impl_generics ::std::ops::#op<#operand> for #wrapper #where_clause {
                     type Output = #crate_name::Operation;
