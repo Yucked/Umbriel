@@ -229,7 +229,7 @@ impl From<Vec<Raw>> for Permissions {
 
 impl From<&Vec<Raw>> for Permissions {
     fn from(value: &Vec<Raw>) -> Self {
-        Self::RawStatementList(value.to_vec())
+        Self::RawStatementList(value.clone())
     }
 }
 

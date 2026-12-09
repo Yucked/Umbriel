@@ -28,6 +28,7 @@ pub struct TableSpec {
 
 impl TableSpec {
     /// The family of `T`.
+    #[must_use]
     pub const fn of<T: Model>() -> Self {
         Self {
             table: T::TABLE,
@@ -36,16 +37,19 @@ impl TableSpec {
     }
 
     /// The default table.
+    #[must_use]
     pub const fn table(self) -> &'static str {
         self.table
     }
 
     /// The prefix of the tables chosen at run time, if any.
+    #[must_use]
     pub const fn prefix(self) -> Option<&'static str> {
         self.prefix
     }
 
     /// Whether `name` is a member.
+    #[must_use]
     pub const fn accepts(self, name: &str) -> bool {
         if str_eq(name, self.table) {
             return true;
@@ -59,6 +63,7 @@ impl TableSpec {
     /// Whether the two families share a table: equal default tables, one's default table under the
     /// other's prefix, or one prefix starting with the other, since both then hold every longer
     /// name.
+    #[must_use]
     pub const fn overlaps(self, other: Self) -> bool {
         if self.accepts(other.table) || other.accepts(self.table) {
             return true;
@@ -154,6 +159,7 @@ impl<T: Model> TableOf<T> {
     }
 
     /// The table.
+    #[must_use]
     pub fn table(&self) -> &Table {
         &self.table
     }
@@ -212,6 +218,7 @@ impl<T: Model> TableOf<T> {
     }
 
     /// `SELECT * FROM table`: every record of this table, decoded as `T`.
+    #[must_use]
     pub fn select(&self) -> SelectStatement<T> {
         select(All).from(self.table.clone()).decode()
     }

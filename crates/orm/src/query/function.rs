@@ -164,6 +164,7 @@ impl Function<kinds::Any> {
     /// A call to the custom function `fn::<name>`; used by the helpers `define_function!`
     /// generates.
     #[doc(hidden)]
+    #[must_use]
     pub fn __custom(name: &str, args: Vec<ValueLike>) -> Self {
         Self::new(format!("fn::{name}")).args(args)
     }
@@ -278,6 +279,7 @@ pub struct MlVersion {
 
 impl MlVersion {
     /// The version `major.minor.patch`.
+    #[must_use]
     pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
             major,

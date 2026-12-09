@@ -99,6 +99,7 @@ pub struct ShowChangesStatement {
 
 impl ShowChangesStatement {
     /// Sets the LIMIT clause for the SHOW CHANGES statement.
+    #[must_use]
     pub fn limit(mut self, limit: u32) -> ShowChangesStatement {
         self.limit = Some(limit);
         self

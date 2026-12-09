@@ -367,12 +367,9 @@ impl<O, C: Connection> Stream for LiveStream<O, C> {
                 Poll::Ready(Some(Err(Error::from(error))))
             }
             Poll::Ready(Some(Ok(notification))) => {
-                match live_event(notification.action, notification.data, this.decode) {
-                    Some(item) => Poll::Ready(Some(item)),
-                    None => {
-                        this.ended = true;
-                        Poll::Ready(None)
-                    }
+                if let Some(item) = live_event(notification.action, notification.data, this.decode) { Poll::Ready(Some(item)) } else {
+                    this.ended = true;
+                    Poll::Ready(None)
                 }
             }
         }

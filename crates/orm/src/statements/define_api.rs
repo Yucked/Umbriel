@@ -78,6 +78,7 @@ pub struct ApiConfig {
 }
 
 /// An empty [`ApiConfig`].
+#[must_use]
 pub fn api_config() -> ApiConfig {
     ApiConfig::default()
 }
@@ -104,21 +105,25 @@ impl ApiConfig {
     }
 
     /// `MIDDLEWARE api::req::body(@strategy)`: parses the request body into `$request.body`.
+    #[must_use]
     pub fn req_body(self, strategy: BodyStrategy) -> Self {
         self.middleware("api::req::body", [strategy.value()])
     }
 
     /// `MIDDLEWARE api::req::max_body(@bytes)`: refuses a request body larger than `bytes`.
+    #[must_use]
     pub fn req_max_body(self, bytes: u32) -> Self {
         self.middleware("api::req::max_body", [ValueLike::value(i64::from(bytes))])
     }
 
     /// `MIDDLEWARE api::res::body(@strategy)`: writes the response body in this format.
+    #[must_use]
     pub fn res_body(self, strategy: BodyStrategy) -> Self {
         self.middleware("api::res::body", [strategy.value()])
     }
 
     /// `MIDDLEWARE api::res::status(@status)`: sets the response status.
+    #[must_use]
     pub fn res_status(self, status: u16) -> Self {
         self.middleware("api::res::status", [ValueLike::value(i64::from(status))])
     }

@@ -156,6 +156,7 @@ pub struct MergeObject {
 
 impl MergeObject {
     /// Whether every field was kept.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty() && self.errors.is_empty()
     }

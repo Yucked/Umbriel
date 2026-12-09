@@ -40,7 +40,7 @@ macro_rules! object {
     };
 }
 
-/// object_partial! macro is just like `object!` macro but allow omitting some fields and is
+/// `object_partial!` macro is just like `object!` macro but allow omitting some fields and is
 /// a syntactic sugar for array of setters (e.g`[age.equal_to(4), name.equal_to(param)]`) for
 /// setting values in a `create` or `update` statement but provides
 /// stricter checking  - to ensure that all fields are provided and

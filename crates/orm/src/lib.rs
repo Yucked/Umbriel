@@ -357,6 +357,7 @@ pub mod __private {
     /// The one-hop path over the link field stored as `name`, for the link paths `#[model]`
     /// generates. It is public only so that generated code can call it, and like the rest of this
     /// module it isn't API: nothing checks that a hand-written call names a link field.
+    #[must_use]
     pub fn link_path<From, To>(name: &'static str) -> crate::LinkPath<From, To> {
         crate::LinkPath::new(name)
     }

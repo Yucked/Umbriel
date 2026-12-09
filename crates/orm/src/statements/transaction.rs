@@ -40,6 +40,7 @@ use crate::{Fragment, Queryable, Render, Renderer};
 ///     .query(statement2)
 ///     .commit_transaction();
 /// ```
+#[must_use]
 pub fn begin_transaction() -> QueryTransaction {
     QueryTransaction { queries: vec![] }
 }
@@ -60,6 +61,7 @@ impl QueryTransaction {
     }
 
     /// Ends the transaction with `COMMIT TRANSACTION`.
+    #[must_use]
     pub fn commit_transaction(self) -> TransactionCompletion {
         TransactionCompletion {
             queries: self.queries,
@@ -68,6 +70,7 @@ impl QueryTransaction {
     }
 
     /// Ends the transaction with `CANCEL TRANSACTION`.
+    #[must_use]
     pub fn cancel_transaction(self) -> TransactionCompletion {
         TransactionCompletion {
             queries: self.queries,

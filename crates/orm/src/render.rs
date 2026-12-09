@@ -230,16 +230,19 @@ pub struct Query {
 
 impl Query {
     /// The SurrealQL text.
+    #[must_use]
     pub fn sql(&self) -> &str {
         &self.sql
     }
 
     /// The bound variables, keyed by parameter name without `$`.
+    #[must_use]
     pub fn vars(&self) -> &Variables {
         &self.vars
     }
 
     /// Splits the query into its text and variables.
+    #[must_use]
     pub fn into_parts(self) -> (String, Variables) {
         (self.sql, self.vars)
     }

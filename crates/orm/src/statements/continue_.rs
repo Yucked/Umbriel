@@ -10,6 +10,7 @@ use super::{Statement, impl_statement};
 ///
 /// assert_eq!(continue_().to_debug_sql(), "CONTINUE;");
 /// ```
+#[must_use]
 pub fn continue_() -> ContinueStatement {
     ContinueStatement
 }

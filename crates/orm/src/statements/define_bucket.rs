@@ -72,6 +72,7 @@ impl DefineBucketStatement {
     }
 
     /// `READONLY`: files can be read but not written.
+    #[must_use]
     pub fn readonly(mut self) -> Self {
         self.readonly = true;
         self

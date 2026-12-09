@@ -15,6 +15,7 @@ pub struct Password(pub(crate) String);
 
 impl Password {
     /// The password text.
+    #[must_use]
     pub fn into_inner(self) -> String {
         self.0
     }

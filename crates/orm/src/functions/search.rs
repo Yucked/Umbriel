@@ -41,6 +41,7 @@ fn partial_arg(partial: impl Into<BoolLike>) -> ValueLike {
 
 /// `search::score(reference)`: the relevance score of the record for the `@reference@`
 /// predicate; `NONE` when its index has no scorer or the record has no score for it.
+#[must_use]
 pub fn score_fn(predicate_ref_number: u8) -> Function<kinds::Optional<kinds::Float>> {
     Function::new("search::score").arg(reference(predicate_ref_number))
 }

@@ -167,12 +167,14 @@ pub struct AlterTableStatement {
 impl AlterTableStatement {
     /// `INLINE EDGES @cap`: each record caches up to `cap` of its edges. SurrealDB rejects a cap
     /// above its maximum.
+    #[must_use]
     pub fn inline_edges(mut self, cap: u32) -> Self {
         self.inline_edges.set = Some(cap);
         self
     }
 
     /// `DROP INLINE EDGES`.
+    #[must_use]
     pub fn drop_inline_edges(mut self) -> Self {
         self.inline_edges.drop = true;
         self
@@ -180,12 +182,14 @@ impl AlterTableStatement {
 
     /// `INLINE REFERENCES @cap`: each record caches up to `cap` of the references to it.
     /// SurrealDB rejects a cap above its maximum.
+    #[must_use]
     pub fn inline_references(mut self, cap: u32) -> Self {
         self.inline_references.set = Some(cap);
         self
     }
 
     /// `DROP INLINE REFERENCES`.
+    #[must_use]
     pub fn drop_inline_references(mut self) -> Self {
         self.inline_references.drop = true;
         self
@@ -201,42 +205,49 @@ impl AlterTableStatement {
     /// `INCLUDE ORIGINAL`, written with [`changefeed`](Self::changefeed): updates also record the
     /// patch that reverts them, and deletes the deleted record. Without a changefeed, the query
     /// fails when it is rendered.
+    #[must_use]
     pub fn include_original(mut self) -> Self {
         self.include_original = true;
         self
     }
 
     /// `DROP CHANGEFEED`: the table stops recording its changes.
+    #[must_use]
     pub fn drop_changefeed(mut self) -> Self {
         self.changefeed.drop = true;
         self
     }
 
     /// `TYPE ANY`.
+    #[must_use]
     pub fn kind_any(mut self) -> Self {
         self.kind = Some(TableKind::Any);
         self
     }
 
     /// `TYPE NORMAL`.
+    #[must_use]
     pub fn kind_normal(mut self) -> Self {
         self.kind = Some(TableKind::Normal);
         self
     }
 
     /// `TYPE RELATION`, with the endpoints of `relation`.
+    #[must_use]
     pub fn kind_relation(mut self, relation: TableRelation) -> Self {
         self.kind = Some(TableKind::Relation(relation));
         self
     }
 
     /// `SCHEMAFULL`.
+    #[must_use]
     pub fn schemafull(mut self) -> Self {
         self.schemafull = Some(true);
         self
     }
 
     /// `SCHEMALESS`.
+    #[must_use]
     pub fn schemaless(mut self) -> Self {
         self.schemafull = Some(false);
         self
@@ -547,6 +558,7 @@ impl AlterIndexStatement {
     /// maintaining it, queries stop using it, and a build in progress is cancelled. Nothing but
     /// a redefinition (`DEFINE INDEX OVERWRITE`, which rebuilds it) or `REMOVE INDEX` undoes it,
     /// and `REBUILD INDEX` fails on it.
+    #[must_use]
     pub fn prepare_remove(mut self) -> Self {
         self.prepare_remove = true;
         self
@@ -633,6 +645,7 @@ impl AlterEventStatement {
     }
 
     /// `ASYNC`: the event runs after the triggering transaction commits.
+    #[must_use]
     pub fn async_(mut self) -> Self {
         self.mode.set.get_or_insert_default().asynchronous = true;
         self
@@ -640,6 +653,7 @@ impl AlterEventStatement {
 
     /// `RETRY n` for an `ASYNC` event. Without [`async_`](Self::async_) the query fails when it
     /// is rendered.
+    #[must_use]
     pub fn retry(mut self, retries: u16) -> Self {
         self.mode.set.get_or_insert_default().retry = Some(retries);
         self
@@ -647,12 +661,14 @@ impl AlterEventStatement {
 
     /// `MAXDEPTH n` for an `ASYNC` event. Without [`async_`](Self::async_) the query fails when
     /// it is rendered.
+    #[must_use]
     pub fn max_depth(mut self, depth: u16) -> Self {
         self.mode.set.get_or_insert_default().max_depth = Some(depth);
         self
     }
 
     /// `DROP ASYNC`: the event runs inside the triggering transaction again.
+    #[must_use]
     pub fn drop_async(mut self) -> Self {
         self.mode.drop = true;
         self
@@ -865,6 +881,7 @@ impl AlterAnalyzerStatement {
     }
 
     /// `DROP FUNCTION`.
+    #[must_use]
     pub fn drop_function(mut self) -> Self {
         self.function.drop = true;
         self
@@ -877,6 +894,7 @@ impl AlterAnalyzerStatement {
     }
 
     /// `DROP TOKENIZERS`.
+    #[must_use]
     pub fn drop_tokenizers(mut self) -> Self {
         self.tokenizers.drop = true;
         self
@@ -889,6 +907,7 @@ impl AlterAnalyzerStatement {
     }
 
     /// `DROP FILTERS`.
+    #[must_use]
     pub fn drop_filters(mut self) -> Self {
         self.filters.drop = true;
         self
@@ -1032,12 +1051,14 @@ pub struct AlterBucketStatement {
 
 impl AlterBucketStatement {
     /// `READONLY`.
+    #[must_use]
     pub fn readonly(mut self) -> Self {
         self.readonly.set = Some(());
         self
     }
 
     /// `DROP READONLY`.
+    #[must_use]
     pub fn drop_readonly(mut self) -> Self {
         self.readonly.drop = true;
         self
@@ -1050,6 +1071,7 @@ impl AlterBucketStatement {
     }
 
     /// `DROP BACKEND`: the bucket uses the server's global bucket.
+    #[must_use]
     pub fn drop_backend(mut self) -> Self {
         self.backend.drop = true;
         self
@@ -1198,6 +1220,7 @@ impl_definition!(AlterApiStatement);
 /// let statement = alter_module(ModuleName::Module("geo".into())).comment("Acme Corp maps");
 /// assert_eq!(statement.to_debug_sql(), "ALTER MODULE mod::geo COMMENT 'Acme Corp maps';");
 /// ```
+#[must_use]
 pub fn alter_module(name: ModuleName) -> AlterModuleStatement {
     AlterModuleStatement {
         name,

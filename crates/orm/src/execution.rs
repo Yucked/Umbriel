@@ -97,6 +97,10 @@ impl_executor!(Transaction);
 /// - a connection error of any kind is [`Error::Connection`];
 /// - anything else is [`Error::Statement`] with a context, or [`Error::Query`] without one.
 #[doc(hidden)]
+#[cfg_attr(
+    not(feature = "test-support"),
+    expect(unreachable_pub, reason = "re-exported by `test_support` under `test-support`")
+)]
 pub fn classify(source: surrealdb::Error, statement: Option<StatementContext>) -> Error {
     if let Some(AlreadyExistsError::Record { id }) = source.already_exists_details() {
         let id = id.clone();
@@ -409,6 +413,10 @@ pub(crate) fn take_statement<V: SurrealValue>(
 /// The lowest-index failure is chosen; every other error is returned with it as context. Each run
 /// of consecutive cancelled statements is classified once, so after sorting, one pass suffices.
 #[doc(hidden)]
+#[cfg_attr(
+    not(feature = "test-support"),
+    expect(unreachable_pub, reason = "re-exported by `test_support` under `test-support`")
+)]
 pub fn select_failure(
     statement_count: usize,
     errors: impl IntoIterator<Item = (usize, surrealdb::Error)>,

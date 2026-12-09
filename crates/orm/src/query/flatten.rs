@@ -14,6 +14,7 @@ pub struct StoredFields {
 }
 
 impl StoredFields {
+    #[must_use]
     pub const fn new(
         own: &'static [&'static str],
         flattened: &'static [&'static StoredFields],
@@ -28,35 +29,30 @@ impl StoredFields {
     /// # Panics
     ///
     /// On either condition, at compile time where `#[model]` evaluates it in a constant.
-    #[expect(
-        clippy::panic,
-        clippy::indexing_slicing,
-        reason = "a const assertion; `i` stays below the length"
-    )]
+    #[expect(clippy::indexing_slicing, reason = "`i` stays below the length")]
     pub const fn assert_valid(&self) {
         let mut i = 0;
         while i < self.flattened.len() {
-            if self.flattened[i].len() == 0 {
-                panic!("a flattened object must store at least one field");
-            }
+            assert!(
+                self.flattened[i].len() != 0,
+                "a flattened object must store at least one field"
+            );
             i += 1;
         }
         self.assert_unique();
     }
 
-    #[expect(clippy::panic, reason = "a const assertion")]
     const fn assert_unique(&self) {
         let len = self.len();
         let mut i = 0;
         while i < len {
             let mut j = i + 1;
             while j < len {
-                if str_eq(self.get(i), self.get(j)) {
-                    panic!(
-                        "two fields are stored under the same name; check `#[surreal(rename)]`, \
-                         `rename_all` and the fields of flattened objects"
-                    );
-                }
+                assert!(
+                    !str_eq(self.get(i), self.get(j)),
+                    "two fields are stored under the same name; check `#[surreal(rename)]`, \
+                     `rename_all` and the fields of flattened objects"
+                );
                 j += 1;
             }
             i += 1;

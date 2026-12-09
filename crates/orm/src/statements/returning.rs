@@ -770,12 +770,14 @@ impl<F> fmt::Debug for ExplainStatement<F> {
 impl<F: PlanFormat> ExplainStatement<F> {
     /// `ANALYZE`: runs the statement and adds each operator's metrics (rows, batches and elapsed
     /// time) to the plan.
+    #[must_use]
     pub fn analyze(mut self) -> Self {
         self.analyze = true;
         self
     }
 
     /// `FORMAT JSON`: the plan as an object instead of text.
+    #[must_use]
     pub fn json(self) -> ExplainStatement<PlanJson> {
         ExplainStatement {
             statement: self.statement,

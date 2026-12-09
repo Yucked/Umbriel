@@ -28,6 +28,7 @@ use crate::{Fragment, QueryChain, Queryable, Render, Renderer, ValueLike};
 ///         RETURN ($total / $count);\n\
 ///         };"
 /// );
+#[must_use]
 pub fn block(code: QueryChain) -> Block {
     Block(code)
 }

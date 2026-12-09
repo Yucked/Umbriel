@@ -209,7 +209,7 @@ where
 {
     /// Assigns the given value to the field.
     fn equal_to(&self, value: impl Into<SetterArg<T>>) -> Setter {
-        assign(self.deref(), Operator::Equal, value)
+        assign(&**self, Operator::Equal, value)
     }
 
     /// Derefs to field type.
@@ -226,12 +226,12 @@ where
 {
     /// Increments the value of the field by the given value.
     fn increment_by(&self, value: impl Into<SetterArg<T>>) -> Setter {
-        assign(self.deref(), Operator::Inc, value)
+        assign(&**self, Operator::Inc, value)
     }
 
     /// Decrements the value of the field by the given value.
     fn decrement_by(&self, value: impl Into<SetterArg<T>>) -> Setter {
-        assign(self.deref(), Operator::Dec, value)
+        assign(&**self, Operator::Dec, value)
     }
 
     /// Derefs to field type.
@@ -247,12 +247,12 @@ where
 {
     /// Appends the given value to the array.
     fn append(&self, value: impl Into<SetterArg<T>>) -> Setter {
-        assign(self.deref(), Operator::Inc, value)
+        assign(&**self, Operator::Inc, value)
     }
 
     /// Removes the given value from the array.
     fn remove(&self, value: impl Into<SetterArg<T>>) -> Setter {
-        assign(self.deref(), Operator::Dec, value)
+        assign(&**self, Operator::Dec, value)
     }
 
     /// The element at `index`, `field[index]`, assignable as a `T`.

@@ -42,6 +42,7 @@ pub trait WritableModels: Models {}
 /// The first pair of overlapping families among `members`, by index. The `Models` derive asserts
 /// in a `const` that there is none.
 #[doc(hidden)]
+#[must_use]
 pub const fn overlapping_members(members: &[TableSpec]) -> Option<(usize, usize)> {
     let mut first = 0;
     while first < members.len() {

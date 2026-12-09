@@ -160,39 +160,39 @@ where
 {
     /// `add`: sets the field, or inserts into an array at the path.
     fn patch_add(&self, value: impl Into<T>) -> PatchOp {
-        PatchOp::new(self.deref(), "add", Some(value.into().into_value()))
+        PatchOp::new(&**self, "add", Some(value.into().into_value()))
     }
 
     /// `remove`: removes the field.
     fn patch_remove(&self) -> PatchOp {
-        PatchOp::new(self.deref(), "remove", None)
+        PatchOp::new(&**self, "remove", None)
     }
 
     /// `replace`: replaces the field's value, which must exist.
     fn patch_replace(&self, value: impl Into<T>) -> PatchOp {
-        PatchOp::new(self.deref(), "replace", Some(value.into().into_value()))
+        PatchOp::new(&**self, "replace", Some(value.into().into_value()))
     }
 
     /// `change`: edits a string field with a text diff in the `diff-match-patch` patch format;
     /// `"@@ -1,4 +1,4 @@\n te\n-s\n+x\n t\n"` changes "test" to "text".
     fn patch_change(&self, diff: &str) -> PatchOp {
-        PatchOp::new(self.deref(), "change", Some(Value::String(diff.to_owned())))
+        PatchOp::new(&**self, "change", Some(Value::String(diff.to_owned())))
     }
 
     /// `copy`: copies the value at `source` to this field.
     fn patch_copy(&self, source: impl Into<Field>) -> PatchOp {
-        PatchOp::from_source(self.deref(), "copy", &source.into())
+        PatchOp::from_source(&**self, "copy", &source.into())
     }
 
     /// `move`: moves the value at `source` to this field, removing it from `source`.
     fn patch_move(&self, source: impl Into<Field>) -> PatchOp {
-        PatchOp::from_source(self.deref(), "move", &source.into())
+        PatchOp::from_source(&**self, "move", &source.into())
     }
 
     /// `test`: the patch, and so the statement, fails unless this field holds `value`. SurrealDB
     /// reports the failure as "The JSON Patch contains invalid operations".
     fn patch_test(&self, value: impl Into<T>) -> PatchOp {
-        PatchOp::new(self.deref(), "test", Some(value.into().into_value()))
+        PatchOp::new(&**self, "test", Some(value.into().into_value()))
     }
 
     /// Derefs to field

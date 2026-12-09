@@ -90,6 +90,7 @@ pub fn insert_relation<E: StoredEdge>(edges: impl Into<Insertables<E>>) -> Inser
 /// the fields of the record that could not be inserted, typed like the model's own fields, e.g.
 /// `visits.increment_by(input_of::<Page>().visits)`. Bare field names refer to the existing
 /// record.
+#[must_use]
 pub fn input_of<T: SchemaGetter>() -> T::Schema {
     T::schema_prefixed(Param::new("input"))
 }
@@ -339,7 +340,7 @@ impl<T: Model, R: ReturnMode, C: Cardinality> Statement for InsertStatement<T, R
             }
             Data::Values(values) => {
                 if let Value::Array(objects) = values {
-                    for object in objects.iter() {
+                    for object in objects {
                         if let Value::Object(object) = object {
                             check_record_table(object.get("id"), &table, out);
                         }

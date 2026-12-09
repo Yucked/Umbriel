@@ -98,17 +98,20 @@ impl<T: Model> CreateTarget<T> {
     }
 
     /// `T`'s default table: one record with a generated id, or the id given in the content.
+    #[must_use]
     pub fn table() -> Self {
         Self::of(TargetKind::Table(T::table(), None))
     }
 
     /// `|t:count|`: `count` records with random ids.
+    #[must_use]
     pub fn count(count: u64) -> Self {
         Self::of(TargetKind::Count(count))
     }
 
     /// `|t:start..end|`: one record per integer key from `start` up to, but not including, `end`.
     /// Mock ranges have excluded their end since SurrealDB 3.0.0.
+    #[must_use]
     pub fn range(range: Range<i64>) -> Self {
         Self::of(TargetKind::Range(range.start, range.end))
     }

@@ -18,6 +18,7 @@ use super::{DefineOptions, Statement, define_api::ApiConfig, impl_define_kind, i
 /// let statement = define_config_api(api_config().permissions_none()).overwrite();
 /// assert_eq!(statement.to_debug_sql(), "DEFINE CONFIG OVERWRITE API PERMISSIONS NONE;");
 /// ```
+#[must_use]
 pub fn define_config_api(config: ApiConfig) -> DefineConfigApiStatement {
     DefineConfigApiStatement {
         options: DefineOptions::default(),
@@ -96,6 +97,7 @@ impl Exposed {
 ///     "DEFINE CONFIG GRAPHQL TABLES INCLUDE user, post FUNCTIONS AUTO DEPTH 5;"
 /// );
 /// ```
+#[must_use]
 pub fn define_config_graphql() -> DefineConfigGraphqlStatement {
     DefineConfigGraphqlStatement {
         options: DefineOptions::default(),
@@ -119,12 +121,14 @@ pub struct DefineConfigGraphqlStatement {
 
 impl DefineConfigGraphqlStatement {
     /// `TABLES AUTO`: every table.
+    #[must_use]
     pub fn tables_auto(mut self) -> Self {
         self.tables = Some(Exposed::Auto);
         self
     }
 
     /// `TABLES NONE`.
+    #[must_use]
     pub fn tables_none(mut self) -> Self {
         self.tables = Some(Exposed::None);
         self
@@ -147,12 +151,14 @@ impl DefineConfigGraphqlStatement {
     }
 
     /// `FUNCTIONS AUTO`: every function.
+    #[must_use]
     pub fn functions_auto(mut self) -> Self {
         self.functions = Some(Exposed::Auto);
         self
     }
 
     /// `FUNCTIONS NONE`.
+    #[must_use]
     pub fn functions_none(mut self) -> Self {
         self.functions = Some(Exposed::None);
         self
@@ -181,18 +187,21 @@ impl DefineConfigGraphqlStatement {
     }
 
     /// `DEPTH n`: the deepest query nesting accepted.
+    #[must_use]
     pub fn depth(mut self, depth: u32) -> Self {
         self.depth = Some(depth);
         self
     }
 
     /// `COMPLEXITY n`: the most complex query accepted.
+    #[must_use]
     pub fn complexity(mut self, complexity: u32) -> Self {
         self.complexity = Some(complexity);
         self
     }
 
     /// `INTROSPECTION AUTO`, or `INTROSPECTION NONE` when `enabled` is false.
+    #[must_use]
     pub fn introspection(mut self, enabled: bool) -> Self {
         self.introspection = Some(enabled);
         self
@@ -246,6 +255,7 @@ impl_definition!(DefineConfigGraphqlStatement);
 /// assert_eq!(statement.to_debug_sql(), "DEFINE CONFIG DEFAULT NAMESPACE acme DATABASE app;");
 /// assert!(define_config_default().to_query().is_err());
 /// ```
+#[must_use]
 pub fn define_config_default() -> DefineConfigDefaultStatement {
     DefineConfigDefaultStatement {
         options: DefineOptions::default(),

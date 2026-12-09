@@ -97,24 +97,28 @@ impl From<Orderables> for Vec<Order> {
 
 impl Order {
     /// Sets the direction of the ordering to ascending.
+    #[must_use]
     pub fn asc(mut self) -> Self {
         self.direction = Some(OrderDirection::Asc);
         self
     }
 
     /// Sets the direction of the ordering to descending.
+    #[must_use]
     pub fn desc(mut self) -> Self {
         self.direction = Some(OrderDirection::Desc);
         self
     }
 
     /// Sets the ordering option to collate.
+    #[must_use]
     pub fn collate(mut self) -> Self {
         self.option = Some(OrderOption::Collate);
         self
     }
 
     /// Sets the ordering option to sort the values numerically instead of as strings.
+    #[must_use]
     pub fn numeric(mut self) -> Self {
         self.option = Some(OrderOption::Numeric);
         self

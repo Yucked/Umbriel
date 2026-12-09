@@ -41,6 +41,7 @@ pub trait Model: Sized + SurrealValue + 'static {
     const TABLE_PREFIX: Option<&'static str>;
 
     /// The model's default table.
+    #[must_use]
     fn table() -> Table {
         Table::new(Self::TABLE)
     }
@@ -68,19 +69,19 @@ pub trait Model: Sized + SurrealValue + 'static {
     /// and can potentially be written to the database.
     fn get_serializable_fields() -> Vec<Field>;
 
-    /// The name of the all fields that are linked i.e line_one, line_many, or line_self.
+    /// The name of the all fields that are linked i.e `line_one`, `line_many`, or `line_self`.
     fn get_linked_fields() -> Vec<Field>;
 
-    /// The names of link_one fields
+    /// The names of `link_one` fields
     fn get_link_one_fields() -> Vec<Field>;
 
-    /// The names of link_self fields
+    /// The names of `link_self` fields
     fn get_link_self_fields() -> Vec<Field>;
 
-    /// The names of link_one and link_self fields
+    /// The names of `link_one` and `link_self` fields
     fn get_link_one_and_self_fields() -> Vec<Field>;
 
-    /// The names of link_many fields
+    /// The names of `link_many` fields
     fn get_link_many_fields() -> Vec<Field>;
 
     /// Get model's table definition statement
@@ -183,6 +184,7 @@ pub trait SurrealRead: Model + Send {
 
     /// `SELECT * FROM table` over the default table, decoded as the model;
     /// [`TableOf::select`] reads another member.
+    #[must_use]
     fn select() -> SelectStatement<Self> {
         TableOf::<Self>::default().select()
     }
@@ -236,6 +238,7 @@ pub trait SurrealRead: Model + Send {
     }
 
     /// Counts every record of the default table.
+    #[must_use]
     fn count_all() -> SelectCount {
         TableOf::<Self>::default().count_all()
     }
@@ -513,6 +516,7 @@ pub trait Object: SurrealValue + SchemaGetter {
     /// `placement` defines embedded objects (a SCHEMAFULL table, which refuses fields without
     /// definitions); otherwise none. `optional` says whether the embedding field may be `NONE`.
     #[doc(hidden)]
+    #[must_use]
     fn nested_field_meta(
         placement: &FieldPlacement,
         name: &str,
@@ -544,6 +548,7 @@ pub struct FieldPlacement {
 impl FieldPlacement {
     /// The top level of `table`; `nested` says whether embedded objects get definitions of
     /// their own fields, as a SCHEMAFULL table needs.
+    #[must_use]
     pub fn root(table: Table, nested: bool) -> Self {
         Self {
             table,
@@ -554,6 +559,7 @@ impl FieldPlacement {
     }
 
     /// The placement of the fields of an object embedded in the field `name`.
+    #[must_use]
     pub fn nested(&self, name: &str, optional: bool) -> Self {
         Self {
             table: self.table.clone(),
@@ -564,11 +570,13 @@ impl FieldPlacement {
     }
 
     /// Whether embedded objects get definitions of their own fields.
+    #[must_use]
     pub fn defines_nested(&self) -> bool {
         self.nested
     }
 
     /// The path of the field `name` here: `name`, or `parent.name` under an embedding field.
+    #[must_use]
     pub fn field(&self, name: &str) -> Field {
         match &self.prefix {
             Some(prefix) => prefix.clone().with_field(name),
@@ -578,6 +586,7 @@ impl FieldPlacement {
 
     /// `kind`, made optional under an embedding field that may be `NONE`: SurrealDB checks a
     /// nested field's type even when its parent is absent.
+    #[must_use]
     pub fn kind(&self, kind: types::Kind) -> types::Kind {
         if self.optional {
             types::Kind::option(kind)
@@ -591,8 +600,8 @@ impl FieldPlacement {
 pub trait SchemaGetter {
     /// The type of the schema
     type Schema;
-    /// returns the schema of the node for generating graph strings e.g
-    ///  let UserSchema { id, age, name, email, writes__ } = User::schema();
+    /// Returns the schema of the node for generating graph strings, e.g.
+    /// `let UserSchema { id, age, name, email, writes__ } = User::schema();`
     fn schema() -> Self::Schema;
     /// Same as schema but prefixed. Useful for traversing the graph for e.g aliases.
     fn schema_prefixed(prefix: impl Into<Field>) -> Self::Schema;

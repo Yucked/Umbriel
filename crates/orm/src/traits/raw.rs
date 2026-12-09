@@ -41,11 +41,13 @@ impl Raw {
     }
 
     /// Returns true if the query is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.text.is_empty()
     }
 
     /// The query text.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.text
     }

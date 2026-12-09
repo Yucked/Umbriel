@@ -9,11 +9,13 @@ where
     Self: Model,
 {
     /// The table's `DEFINE EVENT` statements.
+    #[must_use]
     fn events_definitions() -> Vec<Raw> {
         vec![]
     }
 
     /// The table's `DEFINE INDEX` statements.
+    #[must_use]
     fn indexes_definitions() -> Vec<Raw> {
         vec![]
     }

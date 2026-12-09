@@ -3,3 +3,6 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
+
+# Product names, written as words in the docs rather than as code. `..` keeps clippy's defaults.
+doc-valid-idents = ["SurrealDB", "SurrealQL", "SurrealKV", "SurrealML", "DiskANN", "SaaS", "MinIO", ".."]

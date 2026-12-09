@@ -64,7 +64,7 @@ pub enum Columns {
 }
 
 /// One or more indexed fields.
-pub type Fields = Columns;
+pub(crate) type Fields = Columns;
 
 impl From<Columns> for Vec<Field> {
     fn from(value: Columns) -> Self {
@@ -150,12 +150,14 @@ impl DefineIndexStatement {
     }
 
     /// Makes this a unique index.
+    #[must_use]
     pub fn unique(mut self) -> Self {
         self.kind = IndexKind::Unique;
         self
     }
 
     /// Makes this a full-text index using the given analyzer.
+    #[must_use]
     pub fn fulltext(mut self, fulltext: FullTextAnalyzer) -> Self {
         self.kind = IndexKind::FullText(fulltext);
         self
@@ -163,6 +165,7 @@ impl DefineIndexStatement {
 
     /// Makes this a `COUNT` index: SurrealDB keeps the table's record count, so `count()` over
     /// the table reads it instead of scanning. It has no fields; giving it any fails the query.
+    #[must_use]
     pub fn count(mut self) -> Self {
         self.kind = IndexKind::Count(None);
         self
@@ -177,6 +180,7 @@ impl DefineIndexStatement {
 
     /// Makes this an HNSW vector index over its one field, which `<|k,ef|>` searches, and
     /// `<|k,METRIC|>` searches of its distance, use.
+    #[must_use]
     pub fn hnsw(mut self, options: HnswOptions) -> Self {
         self.kind = IndexKind::Hnsw(options);
         self
@@ -185,6 +189,7 @@ impl DefineIndexStatement {
     /// Makes this a DiskANN vector index over its one field, which `<|k,l|>` searches (`l` the
     /// search list size), and `<|k,METRIC|>` searches of its distance, use. Available on 64-bit,
     /// non-WebAssembly builds of SurrealDB only.
+    #[must_use]
     pub fn diskann(mut self, options: DiskAnnOptions) -> Self {
         self.kind = IndexKind::DiskAnn(options);
         self
@@ -193,6 +198,7 @@ impl DefineIndexStatement {
     /// `CONCURRENTLY`: the statement returns before the index is built, and the build runs in
     /// the background. `INFO FOR INDEX` ([`IndexStatus`](crate::statements::IndexStatus))
     /// reports its progress.
+    #[must_use]
     pub fn concurrently(mut self) -> Self {
         self.concurrently = true;
         self
@@ -264,6 +270,7 @@ pub struct FullTextAnalyzer {
 
 impl FullTextAnalyzer {
     /// Enables `HIGHLIGHTS`, which `search::highlight` needs.
+    #[must_use]
     pub fn highlights(mut self) -> Self {
         self.highlights = true;
         self
@@ -272,6 +279,7 @@ impl FullTextAnalyzer {
     /// Scores with BM25 using the given `k1` and `b` parameters. They are literals of the
     /// definition, as SurrealDB stores them with the index; NaN or an infinity fails when the
     /// statement is rendered.
+    #[must_use]
     pub fn bm25(mut self, k1: f32, b: f32) -> Self {
         self.bm25 = Some((k1, b));
         self

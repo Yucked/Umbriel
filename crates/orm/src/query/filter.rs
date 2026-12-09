@@ -547,6 +547,7 @@ impl Filter {
     /// let filter = filter.parenthesized();
     /// assert_eq!(filter.to_debug_sql(), "((age > 18) OR (title = 'Professor'))");
     /// ```
+    #[must_use]
     pub fn parenthesized(&self) -> Self {
         // An empty filter stays empty: `()` is not a condition.
         if self.is_empty() {
@@ -567,6 +568,7 @@ impl Filter {
     }
 
     /// Whether the filter renders to nothing, like [`Filter::default`].
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         matches!(&*self.node, FilterNode::Condition(condition) if condition.is_empty())
     }

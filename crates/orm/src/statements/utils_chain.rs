@@ -75,12 +75,14 @@ impl QueryChain {
     }
 
     /// Surrounds the query chain with a parenthesis.
+    #[must_use]
     pub fn parenthesized(mut self) -> Self {
         self.parenthesized = true;
         self
     }
 
     /// Surrounds the query chain with a curly brace.
+    #[must_use]
     pub fn as_block(self) -> Block {
         self.into()
     }

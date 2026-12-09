@@ -317,7 +317,7 @@ impl_definition!(RemoveFunctionStatement);
 /// Remove index statement
 ///
 /// # Arguments
-/// * `index` - The name of the index to be removed. Can be a string or a TableIndex type.
+/// * `index` - The name of the index to be removed. Can be a string or a `TableIndex` type.
 ///
 /// # Example
 /// ```rust
@@ -644,6 +644,7 @@ impl_definition!(RemoveApiStatement);
 ///     "REMOVE MODULE mod::geo;"
 /// );
 /// ```
+#[must_use]
 pub fn remove_module(name: ModuleName) -> RemoveModuleStatement {
     RemoveModuleStatement {
         name,
@@ -675,6 +676,7 @@ impl_definition!(RemoveModuleStatement);
 /// assert_eq!(remove_config_graphql().if_exists().to_debug_sql(), "REMOVE CONFIG IF EXISTS GRAPHQL;");
 /// assert_eq!(remove_config_default().to_debug_sql(), "REMOVE CONFIG DEFAULT;");
 /// ```
+#[must_use]
 pub fn remove_config_api() -> RemoveConfigStatement {
     RemoveConfigStatement {
         kind: "API",
@@ -683,6 +685,7 @@ pub fn remove_config_api() -> RemoveConfigStatement {
 }
 
 /// Removes the database's GraphQL configuration: `REMOVE CONFIG [IF EXISTS] GRAPHQL`.
+#[must_use]
 pub fn remove_config_graphql() -> RemoveConfigStatement {
     RemoveConfigStatement {
         kind: "GRAPHQL",
@@ -691,6 +694,7 @@ pub fn remove_config_graphql() -> RemoveConfigStatement {
 }
 
 /// Removes the root's default namespace and database: `REMOVE CONFIG [IF EXISTS] DEFAULT`.
+#[must_use]
 pub fn remove_config_default() -> RemoveConfigStatement {
     RemoveConfigStatement {
         kind: "DEFAULT",

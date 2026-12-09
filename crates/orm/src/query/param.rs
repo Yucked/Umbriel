@@ -92,6 +92,7 @@ impl Param {
     }
 
     /// The name without `$`.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.0
     }

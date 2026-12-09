@@ -81,16 +81,19 @@ impl<T: Model> RecordId<T> {
 
     /// A new random id in SurrealDB's default format: 20 characters of `[a-z0-9]`, generated
     /// locally.
+    #[must_use]
     pub fn rand() -> Self {
         Self::from_key(RecordIdKey::rand())
     }
 
     /// A new ULID id, generated locally.
+    #[must_use]
     pub fn ulid() -> Self {
         Self::from_key(RecordIdKey::ulid())
     }
 
     /// A new UUID v7 id, generated locally.
+    #[must_use]
     pub fn uuid() -> Self {
         Self::from_key(RecordIdKey::uuid())
     }
@@ -108,16 +111,19 @@ impl<T: Model> RecordId<T> {
     }
 
     /// The key within the table.
+    #[must_use]
     pub fn key(&self) -> &RecordIdKey {
         &self.id.key
     }
 
     /// The member of `T`'s family the record is in.
+    #[must_use]
     pub fn table_of(&self) -> TableOf<T> {
         TableOf::unchecked(self.id.table.clone())
     }
 
     /// The untyped SDK record id.
+    #[must_use]
     pub fn into_inner(self) -> types::RecordId {
         self.id
     }

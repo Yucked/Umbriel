@@ -9,6 +9,7 @@ use super::{Statement, impl_statement};
 /// use umbriel::{*, statements::break_};
 /// assert_eq!(break_().to_debug_sql(), "BREAK;");
 /// ```
+#[must_use]
 pub fn break_() -> BreakStatement {
     BreakStatement
 }

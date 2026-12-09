@@ -158,6 +158,7 @@ impl DefineEventStatement {
 
     /// `ASYNC`: the event runs after the triggering transaction commits, with at-least-once
     /// delivery, instead of inside it.
+    #[must_use]
     pub fn async_(mut self) -> Self {
         self.mode.asynchronous = true;
         self
@@ -165,6 +166,7 @@ impl DefineEventStatement {
 
     /// `RETRY n`: how many times a failed `ASYNC` event is retried. Without
     /// [`async_`](Self::async_) the query fails when it is rendered.
+    #[must_use]
     pub fn retry(mut self, retries: u16) -> Self {
         self.mode.retry = Some(retries);
         self
@@ -172,6 +174,7 @@ impl DefineEventStatement {
 
     /// `MAXDEPTH n`: how deeply an `ASYNC` event may trigger further events. Without
     /// [`async_`](Self::async_) the query fails when it is rendered.
+    #[must_use]
     pub fn max_depth(mut self, depth: u16) -> Self {
         self.mode.max_depth = Some(depth);
         self
