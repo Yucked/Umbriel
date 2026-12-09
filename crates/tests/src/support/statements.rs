@@ -16,7 +16,7 @@ pub use umbriel::{
     CrudType::*,
     E, Error, Field, JwtAlgorithm, Level, LinkOne, Merge, Model, NONE, Namespace, Node, OnDatabase,
     Operatable, Param, Patchable, Raw, Render, Runnable, SchemaGetter, SetterArray,
-    SetterAssignable, SetterNumeric, StatementContext, SurrealCrud, SurrealCrudNode, Table,
+    SetterAssignable, SetterNumeric, StatementContext, SurrealCrud, Table,
     ValueLike, arr, block, chain, cond, count,
     functions::{math, search, string},
     statements::{

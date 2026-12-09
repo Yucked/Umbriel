@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use surrealdb::{Surreal, engine::any::Any};
 use umbriel::{
-    All, Error, Model, Raw, Runnable, SurrealCrud, SurrealCrudNode, SurrealRead,
+    All, Error, Model, Raw, Runnable, SurrealCrud, SurrealRead,
     statements::{Returning, return_, select},
 };
 use umbriel_tests::*;
@@ -204,7 +204,7 @@ mod checking {
     use std::time::Duration;
 
     use surrealdb::{Error as SdkError, Surreal, engine::any::Any, types::QueryError};
-    use umbriel::{Error, Model, Raw, Runnable, SurrealCrudNode, test_support::select_failure};
+    use umbriel::{Error, Model, Raw, Runnable, SurrealCrud, test_support::select_failure};
     use umbriel_tests::{SpaceShip, db, statement_error};
 
     fn thrown(message: &str) -> SdkError {
@@ -613,7 +613,7 @@ mod sdk_transactions {
 
     use surrealdb::{Surreal, engine::any::Any};
     use umbriel::{
-        All, Model, Raw, Runnable, SurrealCrud, SurrealCrudNode, SurrealRead,
+        All, Model, Raw, Runnable, SurrealCrud, SurrealRead,
         statements::{Returning, select},
     };
     use umbriel_tests::*;

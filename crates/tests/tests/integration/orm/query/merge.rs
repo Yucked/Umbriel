@@ -13,7 +13,7 @@ use surrealdb::{
 };
 use umbriel::{
     FlatMerge, Merge, MergeFields, MergeObject, Model, Operatable, Raw, RecordId, Runnable,
-    SchemaGetter, SurrealCrud, SurrealCrudNode, model,
+    SchemaGetter, SurrealCrud, model,
     statements::{Returning, update, update_only},
 };
 use umbriel_tests::{assert_sql, db, read};

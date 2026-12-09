@@ -17,7 +17,7 @@ use surrealdb::{
 };
 use umbriel::{
     All, E, Error, LinkOne, Model, Node, Operatable, Patch, Raw, RecordId, Relate, Retry, Runnable,
-    SchemaGetter, SetterAssignable, SurrealCrud, SurrealCrudNode, SurrealRead,
+    SchemaGetter, SetterAssignable, SurrealCrud, SurrealRead,
     functions::eval,
     model,
     statements::{Returning, info_for, relate, return_, select, update},

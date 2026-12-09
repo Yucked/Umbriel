@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use umbriel::{
-    All, Executor, Model, Raw, RecordId, Result, Runnable, Surreal, SurrealCrud, SurrealCrudNode,
+    All, Executor, Model, Raw, RecordId, Result, Runnable, Surreal, SurrealCrud,
     engine::any::{self, Any},
     model,
     statements::{Returning, select},

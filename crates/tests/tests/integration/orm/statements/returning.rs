@@ -9,7 +9,7 @@ use surrealdb::{
     types::{Object, SurrealNull, SurrealValue, Value},
 };
 use umbriel::{
-    Field, Model, Operatable, SchemaGetter, SetterAssignable, SurrealCrudNode,
+    Field, Model, Operatable, SchemaGetter, SetterAssignable, SurrealCrud,
     statements::{
         CreateTarget, DiffOp, Returning, create, create_only, delete, delete_only, insert, update,
         update_only,

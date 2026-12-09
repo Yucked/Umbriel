@@ -39,7 +39,7 @@ mod compiles_root_exports {
         Relate, Render, Renderer, Result, Retry, RowStream, Runnable, SchemaGetter, SetLike,
         Setter, SetterArg, SetterArray, SetterAssignable, SetterNumeric, ShortestTarget,
         StatementContext, StatementIndex, Stats, StoredFields, StrandLike, StreamEvent, Surreal,
-        SurrealCrud, SurrealCrudNode, SurrealRead, Table, TableIndex, TableLike, TableOf,
+        SurrealCrud, SurrealRead, Table, TableIndex, TableLike, TableOf,
         TableResources, TableSpec, Tables, Transaction, User, ValueLike, WithStats, Writable,
         WritableModels, any_other_edges, block, bracket, cast, cast_dynamic, chain, closure, cond,
         count, define_function, engine, for_, functions, index, kinds, model, negate, not, opt,

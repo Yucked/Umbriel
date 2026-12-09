@@ -7,7 +7,7 @@ use std::time::Duration;
 use futures::StreamExt;
 use surrealdb::{Connection, opt::PatchOp, types::Action};
 use umbriel::{
-    All, Error, Field, Operatable, Raw, Render, Runnable, SurrealCrudNode, Table,
+    All, Error, Field, Operatable, Raw, Render, Runnable, SurrealCrud, Table,
     statements::{LiveEvent, LiveStream, kill, live, select},
     test_support::{decode_patches, live_event},
     types::Value,

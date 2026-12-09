@@ -2,7 +2,7 @@
 //! the serde bridge through `serde_json::Value`.
 
 use umbriel::{
-    Model, RecordId, Render, SurrealCrudNode, SurrealRead, model,
+    Model, RecordId, Render, SurrealCrud, SurrealRead, model,
     statements::let_,
     types::{self, SurrealValue, Value},
 };

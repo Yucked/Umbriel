@@ -5,7 +5,7 @@
 use surrealdb::types::{self, Kind, SurrealValue};
 use umbriel::{
     E, Error, Field, LinkOne, Model, NONE, Node, Operatable, RecordId, Relate, Render,
-    SchemaGetter, SetterAssignable, SurrealCrudNode, SurrealRead, TableOf, model,
+    SchemaGetter, SetterAssignable, SurrealCrud, SurrealRead, TableOf, model,
     statements::{
         Returning, create, create_only, delete_only, insert, relate, update, upsert_only,
     },

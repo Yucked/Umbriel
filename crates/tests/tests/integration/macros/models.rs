@@ -1042,7 +1042,7 @@ mod compiles_names_and_lifetimes {
 /// now cover their fixes.
 mod unverified {
     use super::*;
-    use umbriel::{RecordId, SurrealCrudNode, model};
+    use umbriel::{RecordId, SurrealCrud, model};
 
     /// UMB-034: a fully qualified `std::string::String` infers the same type as `String`.
     #[model(node, table = "qualified")]

@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, ops::Bound, time::Duration};
 
 use chrono::{DateTime, Utc};
 use umbriel::{
-    Model, Nullable, RecordId, SurrealCrudNode, SurrealRead,
+    Model, Nullable, RecordId, SurrealCrud, SurrealRead,
     types::{self, SurrealValue, Value},
 };
 use umbriel_tests::*;

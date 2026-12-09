@@ -9,7 +9,7 @@ use surrealdb::{
 };
 use umbriel::{
     Field, Merge, Model, Operatable, Patch, RecordId, Runnable, SchemaGetter, SurrealCrud,
-    SurrealCrudNode, SurrealRead, model,
+    SurrealRead, model,
     statements::{Returning, define_field, define_table},
     value,
 };

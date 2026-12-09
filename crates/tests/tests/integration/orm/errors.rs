@@ -12,7 +12,7 @@ use surrealdb::{
 };
 use umbriel::{
     All, Error, Model, Raw, Retry, Runnable, SchemaGetter, SetterAssignable, StatementContext,
-    SurrealCrudNode, SurrealRead,
+    SurrealCrud, SurrealRead,
     statements::{CreateTarget, Returning, create, create_only, delete, select, update, use_},
 };
 use umbriel_tests::*;
