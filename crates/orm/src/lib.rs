@@ -45,7 +45,9 @@ pub use query::field::{Destructure, Field, Graph, IdiomPart, Lookup, Recurse, Sh
 pub use query::filter::{Filter, cond};
 pub use query::flatten::{FlatPatch, StoredFields};
 pub use query::function::{Function, MlVersion, MlVersionError};
-pub use query::idiom::{Access, Database, Event, Ident, Name, Namespace, TableIndex, Tables, User};
+pub use query::idiom::{
+    Access, Database, Event, FunctionPath, Ident, Name, Namespace, TableIndex, Tables, User,
+};
 pub use query::interval::Interval;
 pub use query::links::{LinkMany, LinkOne, LinkPath, LinkSelf, Reference, Relate};
 pub use query::merge::{FlatMerge, Merge, MergeFields, MergeObject, ModelMerge};

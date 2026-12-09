@@ -31,6 +31,11 @@ macro_rules! create_param_name_fn {
                 }
             }
 
+            impl ::std::convert::From<[< Param $value:camel >]> for $crate::Param {
+                fn from(param: [< Param $value:camel >]) -> Self {
+                    param.0
+                }
+            }
 
             $(#[$attr])*
             pub fn $value() -> [< Param $value:camel >] {
@@ -39,22 +44,7 @@ macro_rules! create_param_name_fn {
         }
     };
     ($value:expr) => {
-        $crate::__private::paste! {
-            pub struct [< Param $value:camel >]($crate::Param);
-
-            impl ::std::ops::Deref for [< Param $value:camel >] {
-                type Target = $crate::Param;
-
-                fn deref(&self) -> &Self::Target {
-                    &self.0
-                }
-            }
-
-
-            pub fn $value() -> [< Param $value:camel >] {
-                [< Param $value:camel >]($crate::Param::new(stringify!($value)))
-            }
-        }
+        $crate::create_param_name_fn!(=> $value);
     };
 }
 // SurrealDB employs a set of predefined variables.

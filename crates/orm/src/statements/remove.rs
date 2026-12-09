@@ -1,13 +1,11 @@
 //! `REMOVE` statements. Each takes `IF EXISTS`, which makes removing a missing resource a no-op
 //! instead of an error.
 
-use std::borrow::Cow;
-
 use surrealdb::types::Table;
 
 use crate::{
-    Access, Database, Event, Field, Ident, Level, Name, Namespace, Param, Renderer, TableIndex,
-    User, render::push_function_path,
+    Access, Database, Event, Field, FunctionPath, Ident, Level, Name, Namespace, Param, Renderer,
+    TableIndex, User,
 };
 
 use super::{Statement, define_api::push_api_path, define_module::ModuleName, impl_definition};
@@ -278,10 +276,7 @@ impl Statement for RemoveFieldStatement {
 impl_if_exists!(RemoveFieldStatement);
 impl_definition!(RemoveFieldStatement);
 
-/// Creates a REMOVE FUNCTION statement builder. The name is the path after `fn::`, as
-/// [`define_function`](super::define_function()) takes it; each `::`-separated part must be an
-/// identifier, and a name still starting with `fn::` fails, when the query is rendered. The name
-/// is a literal: SurrealDB does not read function names from parameters.
+/// Creates a REMOVE FUNCTION statement builder, named by a [`FunctionPath`].
 ///
 /// Examples
 /// ```rust
@@ -296,7 +291,7 @@ impl_definition!(RemoveFieldStatement);
 /// );
 /// assert!(remove_function("fn::update_author").to_query().is_err());
 /// ```
-pub fn remove_function(name: impl Into<String>) -> RemoveFunctionStatement {
+pub fn remove_function(name: impl Into<FunctionPath>) -> RemoveFunctionStatement {
     RemoveFunctionStatement {
         name: name.into(),
         if_exists: false,
@@ -305,14 +300,14 @@ pub fn remove_function(name: impl Into<String>) -> RemoveFunctionStatement {
 
 /// Represents the REMOVE FUNCTION statement.
 pub struct RemoveFunctionStatement {
-    name: String,
+    name: FunctionPath,
     if_exists: bool,
 }
 
 impl Statement for RemoveFunctionStatement {
     fn render_body(&self, out: &mut Renderer) {
         push_head(out, "FUNCTION", self.if_exists);
-        push_function_path(out, &self.name);
+        out.push(&self.name);
     }
 }
 
@@ -417,9 +412,9 @@ impl_definition!(RemoveNamespaceStatement);
 ///     "REMOVE PARAM IF EXISTS $website_name;"
 /// );
 /// ```
-pub fn remove_param(name: impl Into<Cow<'static, str>>) -> RemoveParamStatement {
+pub fn remove_param(name: impl Into<Param>) -> RemoveParamStatement {
     RemoveParamStatement {
-        name: Param::new(name),
+        name: name.into(),
         if_exists: false,
     }
 }

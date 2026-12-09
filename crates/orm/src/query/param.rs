@@ -129,6 +129,22 @@ impl From<&Param> for Param {
     }
 }
 
+/// A parameter named by the caller; an invalid name fails when the query is rendered, as with
+/// [`Param::new`].
+impl From<&str> for Param {
+    fn from(name: &str) -> Self {
+        Self::new(name.to_owned())
+    }
+}
+
+/// A parameter named by the caller; an invalid name fails when the query is rendered, as with
+/// [`Param::new`].
+impl From<String> for Param {
+    fn from(name: String) -> Self {
+        Self::new(name)
+    }
+}
+
 impl Render for Param {
     fn render(&self, out: &mut Renderer) {
         if let Err(error) = Self::check(&self.0) {

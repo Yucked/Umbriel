@@ -1,5 +1,3 @@
-use std::ops::Deref;
-
 use crate::{Param, Renderer, ValueLike};
 
 use super::{
@@ -36,8 +34,8 @@ use super::{
 ///     "DEFINE PARAM $endpoint_base VALUE 'https://example.com';"
 /// );
 /// ```
-pub fn define_param(param_name: impl Deref<Target = Param>) -> DefineParamStatementBuilder {
-    DefineParamStatementBuilder(param_name.deref().clone())
+pub fn define_param(param_name: impl Into<Param>) -> DefineParamStatementBuilder {
+    DefineParamStatementBuilder(param_name.into())
 }
 
 /// A DEFINE PARAM statement awaiting its value.

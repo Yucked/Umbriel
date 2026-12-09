@@ -8,13 +8,11 @@
 //! `ALTER NAMESPACE` and `ALTER DATABASE` take only `COMPACT`, which is server maintenance, so
 //! they have no builder.
 
-use std::ops::Deref;
-
 use surrealdb::types::{Duration, Kind, Table, Value};
 
 use crate::{
-    Block, Conditional, Event, Field, Filter, Ident, Name, Param, Renderer, TableIndex, ValueLike,
-    render::push_function_path,
+    Block, Conditional, Event, Field, Filter, FunctionPath, Ident, Name, Param, Renderer,
+    TableIndex, ValueLike, render::push_function_path,
 };
 
 use super::{
@@ -675,15 +673,15 @@ impl_definition!(AlterEventStatement);
 /// ```rust
 /// use umbriel::{*, statements::alter_param};
 ///
-/// let statement = alter_param(&Param::new("greeting")).value("Hello").permissions_none();
+/// let statement = alter_param("greeting").value("Hello").permissions_none();
 /// assert_eq!(
 ///     statement.to_debug_sql(),
 ///     "ALTER PARAM $greeting VALUE 'Hello' PERMISSIONS NONE;"
 /// );
 /// ```
-pub fn alter_param(param: impl Deref<Target = Param>) -> AlterParamStatement {
+pub fn alter_param(param: impl Into<Param>) -> AlterParamStatement {
     AlterParamStatement {
-        name: param.deref().clone(),
+        name: param.into(),
         if_exists: false,
         value: None,
         comment: Change::default(),
@@ -725,9 +723,7 @@ impl Statement for AlterParamStatement {
 impl_alter_common!(AlterParamStatement);
 impl_definition!(AlterParamStatement);
 
-/// Alters a function: `ALTER FUNCTION [IF EXISTS] fn::name …`. The name is written after `fn::`;
-/// each `::`-separated part must be an identifier (`[A-Za-z_][A-Za-z0-9_]*`), or the query fails
-/// when it is rendered.
+/// Alters a function: `ALTER FUNCTION [IF EXISTS] fn::name …`, named by a [`FunctionPath`].
 ///
 /// [`signature`](AlterFunctionStatement::signature) replaces the arguments and body together, as
 /// SurrealDB takes them, optionally with a return type.
@@ -747,7 +743,7 @@ impl_definition!(AlterParamStatement);
 ///     "ALTER FUNCTION fn::add_one($x: int) -> int {\nRETURN $x + 1;\n};"
 /// );
 /// ```
-pub fn alter_function(name: impl Into<String>) -> AlterFunctionStatement {
+pub fn alter_function(name: impl Into<FunctionPath>) -> AlterFunctionStatement {
     AlterFunctionStatement {
         name: name.into(),
         if_exists: false,
@@ -760,7 +756,7 @@ pub fn alter_function(name: impl Into<String>) -> AlterFunctionStatement {
 
 /// An `ALTER FUNCTION` statement.
 pub struct AlterFunctionStatement {
-    name: String,
+    name: FunctionPath,
     if_exists: bool,
     signature: Option<(Vec<FunctionArgument>, Block)>,
     returns: Option<Kind>,
@@ -786,7 +782,7 @@ impl AlterFunctionStatement {
 impl Statement for AlterFunctionStatement {
     fn render_body(&self, out: &mut Renderer) {
         push_head(out, "FUNCTION", self.if_exists);
-        push_function_path(out, &self.name);
+        out.push(&self.name);
         match (&self.signature, &self.returns) {
             (Some((arguments, body)), returns) => {
                 push_arguments(out, arguments);

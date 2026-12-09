@@ -2,7 +2,7 @@ use std::{borrow::Cow, fmt};
 
 use surrealdb::types::{Kind, Table};
 
-use crate::{Param, Render, Renderer, TableOf};
+use crate::{Param, Render, Renderer, TableOf, render::push_function_path};
 
 /// A SurrealQL identifier, rendered bare when it is a plain identifier and escaped otherwise.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -207,6 +207,31 @@ name_from!(TableIndex: &str, String, Ident);
 impl<T> From<TableOf<T>> for Name<Table> {
     fn from(table: TableOf<T>) -> Self {
         Self::Named(table.into())
+    }
+}
+
+/// A custom function's name: the path after `fn::`, such as `math::add_one`, as `DEFINE`, `ALTER`
+/// and `REMOVE FUNCTION` take it. Each `::`-separated part must be an identifier
+/// (`[A-Za-z_][A-Za-z0-9_]*`), and a path still starting with `fn::` fails, when the query is
+/// rendered. A literal: SurrealDB does not read function names from parameters.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct FunctionPath(String);
+
+impl From<&str> for FunctionPath {
+    fn from(path: &str) -> Self {
+        Self(path.to_owned())
+    }
+}
+
+impl From<String> for FunctionPath {
+    fn from(path: String) -> Self {
+        Self(path)
+    }
+}
+
+impl Render for FunctionPath {
+    fn render(&self, out: &mut Renderer) {
+        push_function_path(out, &self.0);
     }
 }
 

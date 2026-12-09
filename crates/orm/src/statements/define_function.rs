@@ -1,6 +1,6 @@
 use surrealdb::types::Kind;
 
-use crate::{Block, Param, Renderer, render::push_function_path};
+use crate::{Block, FunctionPath, Param, Renderer};
 
 use super::{
     DefineOptions, Statement,
@@ -20,7 +20,7 @@ pub struct FunctionArgument {
 /// A function definition statement
 #[derive(Debug, Clone)]
 pub struct DefineFunctionStatement {
-    name: String,
+    name: FunctionPath,
     args: Vec<FunctionArgument>,
     returns: Option<Kind>,
     body: Option<Block>,
@@ -29,14 +29,6 @@ pub struct DefineFunctionStatement {
 }
 
 impl DefineFunctionStatement {
-    /// Create a new function definition statement
-    ///
-    /// # Arguments
-    /// * `name` - The name of the function, without the `fn::` prefix
-    pub fn new(name: String) -> Self {
-        define_function(name)
-    }
-
     /// Sets the arguments for the function
     pub fn arguments(mut self, args: Vec<FunctionArgument>) -> Self {
         self.args = args;
@@ -61,9 +53,7 @@ impl DefineFunctionStatement {
     }
 }
 
-/// Creates a `DEFINE FUNCTION fn::name` statement. The name is the path after `fn::`; each
-/// `::`-separated part must be an identifier (`[A-Za-z_][A-Za-z0-9_]*`), and a name still
-/// starting with `fn::` fails, when the query is rendered.
+/// Creates a `DEFINE FUNCTION fn::name` statement, named by a [`FunctionPath`].
 ///
 /// ```rust
 /// use umbriel::{*, statements::define_function};
@@ -75,7 +65,7 @@ impl DefineFunctionStatement {
 /// );
 /// assert!(define_function("fn::math::add_one").to_query().is_err());
 /// ```
-pub fn define_function(name: impl Into<String>) -> DefineFunctionStatement {
+pub fn define_function(name: impl Into<FunctionPath>) -> DefineFunctionStatement {
     DefineFunctionStatement {
         name: name.into(),
         args: vec![],
@@ -99,10 +89,7 @@ impl Statement for DefineFunctionStatement {
     fn render_body(&self, out: &mut Renderer) {
         out.push_str("DEFINE FUNCTION");
         self.options.render_kind(out);
-        out.push_str(" ");
-        if !push_function_path(out, &self.name) {
-            return;
-        }
+        out.push_str(" ").push(&self.name);
         push_arguments(out, &self.args);
         if let Some(kind) = &self.returns {
             out.push_str(" -> ").push(kind);
