@@ -31,7 +31,7 @@ mod definitions {
     });
 
     define_function!(profile(age: int) -> { age: int } | string {
-        return "unknown";
+        return age;
     });
 
     /// S22: a declared return kind is written on the definition and types the call's result.
