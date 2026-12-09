@@ -15,8 +15,9 @@ use std::marker::PhantomData;
 use surrealdb::types::{GeometryKind, Kind, Table as TableName};
 
 use crate::{
-    ArrayLike, BoolLike, BytesLike, ClosureLike, DatetimeLike, DurationLike, FileLike,
-    GeometryLike, Model, NumberLike, ObjectLike, RecordIdLike, SetLike, StrandLike, TableLike,
+    AddendLike, ArrayLike, BoolLike, BytesLike, ClosureLike, CollectionLike, DatetimeLike,
+    DurationLike, FileLike, GeometryLike, Model, NumberLike, ObjectLike, RecordIdLike, SetLike,
+    StrandLike, SubtrahendLike, TableLike,
 };
 
 mod sealed {
@@ -180,25 +181,39 @@ macro_rules! enters {
 
 enters! {
     Any => NumberLike, StrandLike, BoolLike, ArrayLike, SetLike, BytesLike, RecordIdLike,
-        GeometryLike, DatetimeLike, DurationLike, ObjectLike, TableLike, ClosureLike, FileLike;
-    Int => NumberLike;
-    Float => NumberLike;
-    Decimal => NumberLike;
-    Number => NumberLike;
-    String => StrandLike;
+        GeometryLike, DatetimeLike, DurationLike, ObjectLike, TableLike, ClosureLike, FileLike,
+        CollectionLike, AddendLike, SubtrahendLike;
+    Int => NumberLike, AddendLike, SubtrahendLike;
+    Float => NumberLike, AddendLike, SubtrahendLike;
+    Decimal => NumberLike, AddendLike, SubtrahendLike;
+    Number => NumberLike, AddendLike, SubtrahendLike;
+    String => StrandLike, CollectionLike, AddendLike;
     Bool => BoolLike;
     Bytes => BytesLike;
-    Geometry => GeometryLike;
-    Point => GeometryLike;
-    Datetime => DatetimeLike;
-    Duration => DurationLike;
-    Object => ObjectLike;
+    Geometry => GeometryLike, CollectionLike;
+    Point => GeometryLike, CollectionLike;
+    Datetime => DatetimeLike, AddendLike, SubtrahendLike;
+    Duration => DurationLike, AddendLike, SubtrahendLike;
+    Object => ObjectLike, CollectionLike, AddendLike;
+    Range => CollectionLike;
     Table => TableLike;
     File => FileLike;
 }
 
 impl<T: KindOf> Enters<ArrayLike> for Array<T> {}
 
+impl<T: KindOf> Enters<CollectionLike> for Array<T> {}
+
+impl<T: KindOf> Enters<AddendLike> for Array<T> {}
+
+impl<T: KindOf> Enters<SubtrahendLike> for Array<T> {}
+
 impl<T: KindOf> Enters<SetLike> for Set<T> {}
+
+impl<T: KindOf> Enters<CollectionLike> for Set<T> {}
+
+impl<T: KindOf> Enters<AddendLike> for Set<T> {}
+
+impl<T: KindOf> Enters<SubtrahendLike> for Set<T> {}
 
 impl<T: RecordTables> Enters<RecordIdLike> for Record<T> {}

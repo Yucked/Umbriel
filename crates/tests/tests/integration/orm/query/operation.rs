@@ -105,6 +105,29 @@ async fn precedence_is_kept() {
     .await;
 }
 
+/// The operands each operator now takes beyond numbers evaluate as SurrealDB 3.3.4 defines them:
+/// `+` concatenates strings and arrays, `-` removes array elements, and `IN` finds a substring.
+#[tokio::test]
+async fn typed_operands_evaluate() {
+    evaluates(literal("a").add("b"), "'a' + 'b'", "'ab'").await;
+    evaluates(literal(vec![1, 2]).add(vec![3]), "[1, 2] + [3]", "[1, 2, 3]").await;
+    evaluates(
+        literal(vec![1, 2, 3]).subtract(vec![2]),
+        "[1, 2, 3] - [2]",
+        "[1, 3]",
+    )
+    .await;
+    evaluates(literal("ust").inside("rust"), "'ust' IN 'rust'", "true").await;
+    evaluates(
+        literal(2).not_inside(vec![1, 3]),
+        "2 NOT IN [1, 3]",
+        "true",
+    )
+    .await;
+    let name = Field::new("name");
+    assert_eq!((name.clone() + " Jr.").to_debug_sql(), name.add(" Jr.").to_debug_sql());
+}
+
 /// Named arithmetic groups a nested operation the way SurrealDB would read it, as the `std::ops`
 /// operators do.
 #[tokio::test]
@@ -137,7 +160,7 @@ async fn named_arithmetic_preserves_grouping() {
     // Bindings keep the order the operands were written in.
     let query = Field::new("price")
         .add(Field::new("tax"))
-        .multiply(ValueLike::value(3))
+        .multiply(3)
         .to_query()
         .expect("valid");
     assert_eq!(query.sql(), "(price + tax) * $_p0");

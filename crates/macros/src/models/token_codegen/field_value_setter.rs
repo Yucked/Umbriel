@@ -321,12 +321,12 @@ impl Codegen<'_> {
             quote!(
                 /// `IN`: whether the link is one of `ids`.
                 pub fn inside(&self, ids: #ids) -> #crate_name::Operation {
-                    #crate_name::Operatable::inside(&self.0, #crate_name::ValueLike::value(#collect))
+                    #crate_name::Operatable::inside(&self.0, #collect)
                 }
 
                 /// `NOT IN`: whether the link is none of `ids`.
                 pub fn not_inside(&self, ids: #ids) -> #crate_name::Operation {
-                    #crate_name::Operatable::not_inside(&self.0, #crate_name::ValueLike::value(#collect))
+                    #crate_name::Operatable::not_inside(&self.0, #collect)
                 }
             )
         };

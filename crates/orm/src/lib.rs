@@ -36,9 +36,9 @@ pub use query::clause::{
 pub use query::closure::{Closure, closure};
 pub use query::crud_type::CrudType;
 pub use query::data_types::{
-    ArrayLike, BoolLike, BytesLike, ClosureLike, DatetimeLike, DurationLike, FileLike,
-    GeometryLike, IndexName, NONE, NULL, NumberLike, ObjectLike, RecordIdLike, SetLike, StrandLike,
-    TableLike,
+    AddendLike, ArrayLike, BoolLike, BytesLike, ClosureLike, CollectionLike, DatetimeLike,
+    DurationLike, FileLike, GeometryLike, IndexName, NONE, NULL, NumberLike, ObjectLike,
+    RecordIdLike, SetLike, StrandLike, SubtrahendLike, TableLike,
 };
 pub use query::expression::Expression;
 pub use query::field::{Destructure, Field, Graph, IdiomPart, Lookup, Recurse, ShortestTarget};

@@ -1,15 +1,18 @@
 use std::ops::{Add, Div, Mul, Sub};
 
-use crate::{Field, NumberLike, Operation, Operator, ValueLike, statements::LetStatement};
+use crate::{
+    AddendLike, Field, NumberLike, Operation, Operator, SubtrahendLike, ValueLike,
+    statements::LetStatement,
+};
 
 macro_rules! impl_arithmetic {
-    ($lhs:ty => $($trait:ident :: $method:ident ($operator:ident)),* $(,)?) => {
+    ($lhs:ty => $($trait:ident :: $method:ident ($operator:ident, $operand:ty)),* $(,)?) => {
         $(
-            impl<T: Into<NumberLike>> $trait<T> for $lhs {
+            impl<T: Into<$operand>> $trait<T> for $lhs {
                 type Output = Operation;
 
                 fn $method(self, rhs: T) -> Self::Output {
-                    let rhs: NumberLike = rhs.into();
+                    let rhs: $operand = rhs.into();
                     Operation::arithmetic(ValueLike::from(self), Operator::$operator, rhs.into())
                 }
             }
@@ -18,10 +21,16 @@ macro_rules! impl_arithmetic {
 }
 
 // A `LET` statement stands for its parameter; an operation on the left is parenthesized so it
-// binds before the new operator.
+// binds before the new operator. Each right operand takes the kinds SurrealDB accepts for the
+// operator, as the named methods do.
 macro_rules! impl_all_arithmetic {
     ($($lhs:ty),* $(,)?) => {
-        $(impl_arithmetic!($lhs => Add::add(Add), Sub::sub(Sub), Mul::mul(Mul), Div::div(Div));)*
+        $(impl_arithmetic!($lhs =>
+            Add::add(Add, AddendLike),
+            Sub::sub(Sub, SubtrahendLike),
+            Mul::mul(Mul, NumberLike),
+            Div::div(Div, NumberLike),
+        );)*
     };
 }
 

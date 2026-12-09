@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use crate::{
-    Aliasable, ArrayLike, Conditional, GeometryLike, NumberLike, Ordinal, Render, Renderer, Setter,
-    StrandLike, ValueLike, keywords::keywords, statements::Distance,
+    AddendLike, Aliasable, ArrayLike, CollectionLike, Conditional, GeometryLike, NumberLike,
+    Ordinal, Render, Renderer, Setter, StrandLike, SubtrahendLike, ValueLike, keywords::keywords, statements::Distance,
 };
 
 keywords! {
@@ -578,7 +578,8 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
     ///
     /// # Arguments
     ///
-    /// * `value` - The value to be added to the current query. Could be `types::Value`, `Field` or `Param
+    /// * `value` - What is added, of a kind SurrealDB adds ([`AddendLike`]): a number, string,
+    ///   duration, datetime, array, set or object, or a `Field` or `Param` standing for one.
     ///
     /// # Example
     ///
@@ -588,72 +589,76 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
     /// assert_eq!(age.add(5).to_debug_sql(), "age + 5");
     /// // A nested operation keeps its grouping.
     /// assert_eq!(age.add(5).multiply(2).to_debug_sql(), "(age + 5) * 2");
+    /// assert_eq!(Field::new("name").add(" Jr.").to_debug_sql(), "name + ' Jr.'");
     /// ```
     fn add<T>(&self, value: T) -> Operation
     where
-        T: Into<ValueLike>,
+        T: Into<AddendLike>,
     {
-        arithmetic(self, Operator::Add, value)
+        arithmetic(self, Operator::Add, value.into())
     }
 
     /// `-` Subtracts a value to the current query.
     ///
     /// # Arguments
     ///
-    /// * `value` - The value to be subtract to the current query. Could be a value, `Field` or `Param`.
+    /// * `value` - What is subtracted, of a kind SurrealDB subtracts ([`SubtrahendLike`]): a
+    ///   number, duration, datetime, array or set, or a `Field` or `Param` standing for one.
     ///
     /// # Example
     ///
     /// ```rust
     /// # use umbriel::*;
     /// # let age = Field::new("age");
-    /// age.subtract(5);
+    /// assert_eq!(age.subtract(5).to_debug_sql(), "age - 5");
     /// ```
     fn subtract<T>(&self, value: T) -> Operation
     where
-        T: Into<ValueLike>,
+        T: Into<SubtrahendLike>,
     {
-        arithmetic(self, Operator::Sub, value)
+        arithmetic(self, Operator::Sub, value.into())
     }
 
     /// `*` Multiply a value to the current query.
     ///
     /// # Arguments
     ///
-    /// * `value` - The value to be multiply to the current query. Could be a value, `Field` or `Param`.
+    /// * `value` - The number to multiply by, or a `Field` or `Param` standing for one. A
+    ///   duration on the left is multiplied by a number too.
     ///
     /// # Example
     ///
     /// ```rust
     /// # use umbriel::*;
     /// # let age = Field::new("age");
-    /// age.multiply(5);
+    /// assert_eq!(age.multiply(5).to_debug_sql(), "age * 5");
     /// ```
     fn multiply<T>(&self, value: T) -> Operation
     where
-        T: Into<ValueLike>,
+        T: Into<NumberLike>,
     {
-        arithmetic(self, Operator::Mul, value)
+        arithmetic(self, Operator::Mul, value.into())
     }
 
     /// `/` Divide a value to the current query.
     ///
     /// # Arguments
     ///
-    /// * `value` - The value to be divide to the current query. Could be a value, `Field` or `Param`.
+    /// * `value` - The number to divide by, or a `Field` or `Param` standing for one. A duration
+    ///   on the left is divided by a number too.
     ///
     /// # Example
     ///
     /// ```rust
     /// # use umbriel::*;
     /// # let age = Field::new("age");
-    /// age.divide(5);
+    /// assert_eq!(age.divide(5).to_debug_sql(), "age / 5");
     /// ```
     fn divide<T>(&self, value: T) -> Operation
     where
-        T: Into<ValueLike>,
+        T: Into<NumberLike>,
     {
-        arithmetic(self, Operator::Div, value)
+        arithmetic(self, Operator::Div, value.into())
     }
 
     /// `**` Raise the current query to the power of the given value.
@@ -907,7 +912,8 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
     ///
     /// # Arguments
     ///
-    /// * `value` - The value to compared with the current query. Could be any supported surrealdb value, `Field` or `Param.
+    /// * `value` - What to look inside ([`CollectionLike`]): an array, set, string, object,
+    ///   geometry or range, or a `Field` or `Param` standing for one.
     ///
     /// # Example
     ///
@@ -915,12 +921,13 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
     /// # use umbriel::*;
     /// # let age = Field::new("age");
     /// assert_eq!(age.inside(vec![18, 21]).to_debug_sql(), "age IN [18, 21]");
+    /// assert_eq!(Field::new("tag").inside("rust, surreal").to_debug_sql(), "tag IN 'rust, surreal'");
     /// ```
     fn inside<T>(&self, value: T) -> Operation
     where
-        T: Into<ValueLike>,
+        T: Into<CollectionLike>,
     {
-        self.operate(Operator::Inside, value)
+        self.operate(Operator::Inside, value.into())
     }
 
     /// `NOT IN` (also spelled `NOTINSIDE` or `∉`): whether the value is not contained within
@@ -928,7 +935,8 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
     ///
     /// # Arguments
     ///
-    /// * `value` - The value to compared with the current query. Could be any supported surrealdb value, `Field` or `Param.
+    /// * `value` - What to look inside ([`CollectionLike`]): an array, set, string, object,
+    ///   geometry or range, or a `Field` or `Param` standing for one.
     ///
     /// # Example
     ///
@@ -957,9 +965,9 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
     /// ```
     fn not_inside<T>(&self, value: T) -> Operation
     where
-        T: Into<ValueLike>,
+        T: Into<CollectionLike>,
     {
-        self.operate(Operator::NotInside, value)
+        self.operate(Operator::NotInside, value.into())
     }
 
     /// `ALLINSIDE` or `⊆` Check whether all of multiple values are contained within another value.
@@ -1263,8 +1271,8 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
     /// let count = Field::new("count");
     /// assert_eq!(count.modulo(3).to_debug_sql(), "count % 3");
     /// ```
-    fn modulo<T: Into<ValueLike>>(&self, value: T) -> Operation {
-        arithmetic(self, Operator::Modulo, value)
+    fn modulo<T: Into<NumberLike>>(&self, value: T) -> Operation {
+        arithmetic(self, Operator::Modulo, value.into())
     }
 
     /// `self <operator> value`, with the operands as they are.

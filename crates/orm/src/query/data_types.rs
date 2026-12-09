@@ -195,6 +195,121 @@ typed_expression!(
     FileLike: types::File
 );
 
+typed_expression!(
+    /// What `IN` and `NOT IN` look inside, or an expression standing for it: an array or set
+    /// (for an element), a string (for a substring), an object (for a key), a geometry (for a
+    /// point or shape) or a range (for a value between its bounds).
+    CollectionLike: types::Range
+);
+
+typed_expression!(
+    /// What `+` adds, or an expression standing for it: a number, a string (concatenated), a
+    /// duration, a datetime (to a duration), an array or set (concatenated or merged) or an
+    /// object (merged). SurrealDB 3.3.4 refuses any other kind.
+    AddendLike:
+);
+
+typed_expression!(
+    /// What `-` subtracts, or an expression standing for it: a number, a duration, a datetime
+    /// (giving a duration, or from a duration) or an array or set (whose elements are removed).
+    /// SurrealDB 3.3.4 refuses any other kind.
+    SubtrahendLike:
+);
+
+/// Converts each narrower typed expression, and every Rust type it binds, into the wider ones
+/// that accept its kind.
+macro_rules! widen {
+    ($($through:ident: $($source:ty),* => $into:tt;)*) => {
+        $(
+            widen!(@one $through, $through => $into);
+            $(widen!(@one $through, $source => $into);)*
+        )*
+    };
+    (@one $through:ident, $source:ty => [$($into:ident),+]) => {
+        $(
+            impl From<$source> for $into {
+                fn from(value: $source) -> Self {
+                    Self(ValueLike::from($through::from(value)))
+                }
+            }
+        )+
+    };
+}
+
+widen! {
+    NumberLike: i8, i16, i32, i64, isize, u8, u16, u32, u64, usize, f32, f64, types::Number,
+        types::Decimal => [AddendLike, SubtrahendLike];
+    StrandLike: String, &str => [CollectionLike, AddendLike];
+    DurationLike: types::Duration, std::time::Duration => [AddendLike, SubtrahendLike];
+    DatetimeLike: types::Datetime, chrono::DateTime<chrono::Utc> => [AddendLike, SubtrahendLike];
+    ArrayLike: types::Array => [CollectionLike, AddendLike, SubtrahendLike];
+    SetLike: types::Set => [CollectionLike, AddendLike, SubtrahendLike];
+    ObjectLike: types::Object => [CollectionLike, AddendLike];
+    GeometryLike: types::Geometry, geo::Geometry<f64>, geo::Point<f64>, geo::LineString<f64>,
+        geo::Polygon<f64>, geo::MultiPoint<f64>, geo::MultiLineString<f64>,
+        geo::MultiPolygon<f64> => [CollectionLike];
+}
+
+/// Converts Rust arrays, vectors and sets into the typed expressions that accept arrays and sets.
+macro_rules! widen_collections {
+    ($($into:ident),+) => {
+        $(
+            impl<T: SurrealValue> From<Vec<T>> for $into {
+                fn from(values: Vec<T>) -> Self {
+                    Self(ArrayLike::from(values).0)
+                }
+            }
+
+            impl<const N: usize, T: SurrealValue> From<[T; N]> for $into {
+                fn from(values: [T; N]) -> Self {
+                    Self(ArrayLike::from(values).0)
+                }
+            }
+
+            impl<const N: usize, T: SurrealValue + Clone> From<&[T; N]> for $into {
+                fn from(values: &[T; N]) -> Self {
+                    Self(ArrayLike::from(values).0)
+                }
+            }
+
+            impl<T: SurrealValue> From<HashSet<T>> for $into {
+                fn from(values: HashSet<T>) -> Self {
+                    Self(set_of(values).0)
+                }
+            }
+
+            impl<T: SurrealValue> From<BTreeSet<T>> for $into {
+                fn from(values: BTreeSet<T>) -> Self {
+                    Self(set_of(values).0)
+                }
+            }
+        )+
+    };
+}
+
+widen_collections!(CollectionLike, AddendLike, SubtrahendLike);
+
+/// Converts Rust maps into the typed expressions that accept objects.
+macro_rules! widen_maps {
+    ($($into:ident),+) => {
+        $(
+            impl<V: SurrealValue> From<BTreeMap<String, V>> for $into {
+                fn from(value: BTreeMap<String, V>) -> Self {
+                    Self(ObjectLike::from(value).0)
+                }
+            }
+
+            impl<V: SurrealValue> From<HashMap<String, V>> for $into {
+                fn from(value: HashMap<String, V>) -> Self {
+                    Self(ObjectLike::from(value).0)
+                }
+            }
+        )+
+    };
+}
+
+widen_maps!(CollectionLike, AddendLike);
+
 impl From<geo::Geometry<f64>> for GeometryLike {
     fn from(value: geo::Geometry<f64>) -> Self {
         Self(ValueLike::value(types::Geometry::from(value)))
