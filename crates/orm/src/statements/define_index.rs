@@ -30,15 +30,28 @@ use super::{DefineOptions, Statement, impl_define_options, impl_definition};
 /// assert_eq!(query.to_debug_sql(),
 /// "DEFINE INDEX alien_index ON TABLE alien FIELDS age, name, email, dob UNIQUE;");
 /// ```
-pub fn define_index(index_name: impl Into<Name<TableIndex>>) -> DefineIndexStatement {
-    DefineIndexStatement {
-        index_name: index_name.into(),
-        table: None,
-        options: DefineOptions::default(),
-        fields: vec![],
-        columns: vec![],
-        kind: IndexKind::Plain,
-        concurrently: false,
+pub fn define_index(index_name: impl Into<Name<TableIndex>>) -> DefineIndexInit {
+    DefineIndexInit(index_name.into())
+}
+
+/// A `DEFINE INDEX` awaiting its table, from [`define_index`]: an index needs one, so
+/// [`on_table`](Self::on_table) is what makes it a statement.
+#[derive(Debug, Clone)]
+#[must_use = "an index needs its table: call `on_table`"]
+pub struct DefineIndexInit(Name<TableIndex>);
+
+impl DefineIndexInit {
+    /// The table the index is on. The name may come from a parameter.
+    pub fn on_table(self, table: impl Into<Name<Table>>) -> DefineIndexStatement {
+        DefineIndexStatement {
+            index_name: self.0,
+            table: table.into(),
+            options: DefineOptions::default(),
+            fields: vec![],
+            columns: vec![],
+            kind: IndexKind::Plain,
+            concurrently: false,
+        }
     }
 }
 
@@ -113,7 +126,7 @@ enum IndexKind {
 /// A statement for defining a database Index.
 pub struct DefineIndexStatement {
     index_name: Name<TableIndex>,
-    table: Option<Name<Table>>,
+    table: Name<Table>,
     options: DefineOptions,
     fields: Vec<Field>,
     columns: Vec<Field>,
@@ -122,12 +135,6 @@ pub struct DefineIndexStatement {
 }
 
 impl DefineIndexStatement {
-    /// Set the table where the index is defined. The name may come from a parameter.
-    pub fn on_table(mut self, table: impl Into<Name<Table>>) -> Self {
-        self.table = Some(table.into());
-        self
-    }
-
     /// Set the columns on the table where the index should be defined. This is alternative to
     /// fields just like in a relational database
     pub fn columns(mut self, columns: impl Into<Columns>) -> Self {
@@ -196,11 +203,10 @@ impl Statement for DefineIndexStatement {
     fn render_body(&self, out: &mut Renderer) {
         out.push_str("DEFINE INDEX");
         self.options.render_kind(out);
-        out.push_str(" ").push(&self.index_name);
-
-        if let Some(table) = &self.table {
-            out.push_str(" ON TABLE ").push(table);
-        }
+        out.push_str(" ")
+            .push(&self.index_name)
+            .push_str(" ON TABLE ")
+            .push(&self.table);
 
         if !self.fields.is_empty() {
             out.push_str(" FIELDS ").push(&self.fields);

@@ -17,18 +17,27 @@ pub struct FunctionArgument {
     pub type_: Kind,
 }
 
-/// A function definition statement
+/// A function definition statement, from [`DefineFunctionInit::body`].
 #[derive(Debug, Clone)]
 pub struct DefineFunctionStatement {
-    name: FunctionPath,
-    args: Vec<FunctionArgument>,
-    returns: Option<Kind>,
-    body: Option<Block>,
+    signature: DefineFunctionInit,
+    body: Block,
     options: DefineOptions,
     permissions: Option<PermissionValue>,
 }
 
-impl DefineFunctionStatement {
+/// A function definition awaiting its body, from [`define_function`]: its name, arguments and
+/// return kind. [`body`](Self::body) makes it a statement, so a definition without a body does
+/// not compile.
+#[derive(Debug, Clone)]
+#[must_use = "a function definition needs its body: call `body`"]
+pub struct DefineFunctionInit {
+    name: FunctionPath,
+    args: Vec<FunctionArgument>,
+    returns: Option<Kind>,
+}
+
+impl DefineFunctionInit {
     /// Sets the arguments for the function
     pub fn arguments(mut self, args: Vec<FunctionArgument>) -> Self {
         self.args = args;
@@ -42,37 +51,35 @@ impl DefineFunctionStatement {
         self
     }
 
-    /// Sets the body of the function. A definition without one fails when the query is rendered.
+    /// The body of the function, which completes the definition.
     ///
     /// The body runs inside the calling statement's transaction. `BEGIN`, `COMMIT` and `CANCEL`
     /// are transaction statements only at the top level of a query: SurrealDB 3.3.4 accepts them
     /// in a body but reads them as plain values, so they neither start nor end a transaction.
-    pub fn body(mut self, body: impl Into<Block>) -> Self {
-        self.body = Some(body.into());
-        self
+    pub fn body(self, body: impl Into<Block>) -> DefineFunctionStatement {
+        DefineFunctionStatement {
+            signature: self,
+            body: body.into(),
+            options: DefineOptions::default(),
+            permissions: None,
+        }
     }
 }
 
-/// Creates a `DEFINE FUNCTION fn::name` statement, named by a [`FunctionPath`].
+/// Creates a `DEFINE FUNCTION fn::name` definition, named by a [`FunctionPath`].
 ///
 /// ```rust
-/// use umbriel::{*, statements::define_function};
+/// use umbriel::{*, statements::{define_function, return_}};
 ///
-/// assert!(
-///     define_function("math::add_one")
-///         .to_debug_sql()
-///         .starts_with("DEFINE FUNCTION fn::math::add_one(")
-/// );
-/// assert!(define_function("fn::math::add_one").to_query().is_err());
+/// let definition = define_function("math::one").body(chain(return_(1)));
+/// assert_eq!(definition.to_debug_sql(), "DEFINE FUNCTION fn::math::one() {\nRETURN 1;\n};");
+/// assert!(define_function("fn::math::one").body(chain(return_(1))).to_query().is_err());
 /// ```
-pub fn define_function(name: impl Into<FunctionPath>) -> DefineFunctionStatement {
-    DefineFunctionStatement {
+pub fn define_function(name: impl Into<FunctionPath>) -> DefineFunctionInit {
+    DefineFunctionInit {
         name: name.into(),
         args: vec![],
         returns: None,
-        body: None,
-        options: DefineOptions::default(),
-        permissions: None,
     }
 }
 
@@ -89,17 +96,17 @@ impl Statement for DefineFunctionStatement {
     fn render_body(&self, out: &mut Renderer) {
         out.push_str("DEFINE FUNCTION");
         self.options.render_kind(out);
-        out.push_str(" ").push(&self.name);
-        push_arguments(out, &self.args);
-        if let Some(kind) = &self.returns {
+        let DefineFunctionInit {
+            name,
+            args,
+            returns,
+        } = &self.signature;
+        out.push_str(" ").push(name);
+        push_arguments(out, args);
+        if let Some(kind) = returns {
             out.push_str(" -> ").push(kind);
         }
-        out.push_str(" ");
-        let Some(body) = &self.body else {
-            out.push_error("DEFINE FUNCTION needs a body: call `body`");
-            return;
-        };
-        out.push(body);
+        out.push_str(" ").push(&self.body);
         self.options.render_comment(out);
         if let Some(permissions) = &self.permissions {
             out.push(permissions);

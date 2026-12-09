@@ -486,8 +486,8 @@ impl_definition!(AlterFieldStatement);
 /// [COMMENT …]`.
 ///
 /// Unlike `DEFINE INDEX OVERWRITE`, which rebuilds the index, it keeps the index's data. It
-/// changes only the comment and [`prepare_remove`](AlterIndexStatement::prepare_remove); the
-/// table is required, and a statement without one fails to render.
+/// changes only the comment and [`prepare_remove`](AlterIndexStatement::prepare_remove). The
+/// table is required: [`on_table`](AlterIndexInit::on_table) makes it a statement.
 ///
 /// ```rust
 /// use umbriel::{*, statements::alter_index};
@@ -501,32 +501,39 @@ impl_definition!(AlterFieldStatement);
 ///     "ALTER INDEX IF EXISTS post_content ON TABLE post PREPARE REMOVE;"
 /// );
 /// ```
-pub fn alter_index(index: impl Into<Name<TableIndex>>) -> AlterIndexStatement {
-    AlterIndexStatement {
-        index: index.into(),
-        table: None,
-        if_exists: false,
-        prepare_remove: false,
-        comment: Change::default(),
+pub fn alter_index(index: impl Into<Name<TableIndex>>) -> AlterIndexInit {
+    AlterIndexInit(index.into())
+}
+
+/// An `ALTER INDEX` awaiting the index's table, from [`alter_index`]:
+/// [`on_table`](Self::on_table) makes it a statement.
+#[derive(Debug, Clone)]
+#[must_use = "ALTER INDEX needs the index's table: call `on_table`"]
+pub struct AlterIndexInit(Name<TableIndex>);
+
+impl AlterIndexInit {
+    /// The table the index is on. The name may come from a parameter.
+    pub fn on_table(self, table: impl Into<Name<Table>>) -> AlterIndexStatement {
+        AlterIndexStatement {
+            index: self.0,
+            table: table.into(),
+            if_exists: false,
+            prepare_remove: false,
+            comment: Change::default(),
+        }
     }
 }
 
 /// An `ALTER INDEX` statement.
 pub struct AlterIndexStatement {
     index: Name<TableIndex>,
-    table: Option<Name<Table>>,
+    table: Name<Table>,
     if_exists: bool,
     prepare_remove: bool,
     comment: Change<String>,
 }
 
 impl AlterIndexStatement {
-    /// The table the index is on. The name may come from a parameter.
-    pub fn on_table(mut self, table: impl Into<Name<Table>>) -> Self {
-        self.table = Some(table.into());
-        self
-    }
-
     /// `PREPARE REMOVE`: takes the index out of service ahead of its removal. Writes stop
     /// maintaining it, queries stop using it, and a build in progress is cancelled. Nothing but
     /// a redefinition (`DEFINE INDEX OVERWRITE`, which rebuilds it) or `REMOVE INDEX` undoes it,
@@ -540,11 +547,7 @@ impl AlterIndexStatement {
 impl Statement for AlterIndexStatement {
     fn render_body(&self, out: &mut Renderer) {
         push_head(out, "INDEX", self.if_exists);
-        out.push(&self.index);
-        if self.table.is_none() {
-            out.push_error("ALTER INDEX needs the index's table: call `on_table`");
-        }
-        push_table(out, self.table.as_ref());
+        out.push(&self.index).push_str(" ON TABLE ").push(&self.table);
         if self.prepare_remove {
             out.push_str(" PREPARE REMOVE");
         }

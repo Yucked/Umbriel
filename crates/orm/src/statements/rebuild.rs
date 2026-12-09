@@ -8,8 +8,8 @@ use super::{Statement, impl_definition};
 
 /// Rebuilds an index from the table's records: `REBUILD INDEX [IF EXISTS] @name ON TABLE @table
 /// [CONCURRENTLY]`. SurrealDB reads the names as identifiers only, so neither may be a parameter,
-/// and the table is required: a statement without one fails to render. Rebuilding an index
-/// marked for removal (`ALTER INDEX … PREPARE REMOVE`) fails.
+/// and the table is required: [`on_table`](RebuildIndexInit::on_table) makes it a statement.
+/// Rebuilding an index marked for removal (`ALTER INDEX … PREPARE REMOVE`) fails.
 ///
 /// ```rust
 /// use umbriel::{*, statements::rebuild_index};
@@ -23,12 +23,25 @@ use super::{Statement, impl_definition};
 ///     "REBUILD INDEX IF EXISTS post_content ON TABLE post CONCURRENTLY;"
 /// );
 /// ```
-pub fn rebuild_index(index: impl Into<TableIndex>) -> RebuildIndexStatement {
-    RebuildIndexStatement {
-        index: index.into(),
-        table: None,
-        if_exists: false,
-        concurrently: false,
+pub fn rebuild_index(index: impl Into<TableIndex>) -> RebuildIndexInit {
+    RebuildIndexInit(index.into())
+}
+
+/// A `REBUILD INDEX` awaiting the index's table, from [`rebuild_index`]:
+/// [`on_table`](Self::on_table) makes it a statement.
+#[derive(Debug, Clone)]
+#[must_use = "REBUILD INDEX needs the index's table: call `on_table`"]
+pub struct RebuildIndexInit(TableIndex);
+
+impl RebuildIndexInit {
+    /// The table the index is on.
+    pub fn on_table(self, table: impl Into<Table>) -> RebuildIndexStatement {
+        RebuildIndexStatement {
+            index: self.0,
+            table: table.into(),
+            if_exists: false,
+            concurrently: false,
+        }
     }
 }
 
@@ -36,18 +49,12 @@ pub fn rebuild_index(index: impl Into<TableIndex>) -> RebuildIndexStatement {
 #[must_use]
 pub struct RebuildIndexStatement {
     index: TableIndex,
-    table: Option<Table>,
+    table: Table,
     if_exists: bool,
     concurrently: bool,
 }
 
 impl RebuildIndexStatement {
-    /// The table the index is on.
-    pub fn on_table(mut self, table: impl Into<Table>) -> Self {
-        self.table = Some(table.into());
-        self
-    }
-
     /// `IF EXISTS`: rebuilding an index that does not exist succeeds instead of failing.
     pub fn if_exists(mut self) -> Self {
         self.if_exists = true;
@@ -68,15 +75,10 @@ impl Statement for RebuildIndexStatement {
         if self.if_exists {
             out.push_str(" IF EXISTS");
         }
-        out.push_str(" ").push(&self.index);
-        match &self.table {
-            Some(table) => {
-                out.push_str(" ON TABLE ").push(table);
-            }
-            None => {
-                out.push_error("REBUILD INDEX needs the index's table: call `on_table`");
-            }
-        }
+        out.push_str(" ")
+            .push(&self.index)
+            .push_str(" ON TABLE ")
+            .push(&self.table);
         if self.concurrently {
             out.push_str(" CONCURRENTLY");
         }

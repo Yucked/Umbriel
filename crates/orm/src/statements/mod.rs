@@ -231,7 +231,8 @@ impl<S: Statement + ?Sized> Render for StatementBody<'_, S> {
 pub use access::{AccessGrant, AccessInit, AccessStatement, BearerKey, GrantSubject, access};
 pub use alter::{
     AlterAnalyzerStatement, AlterApiStatement, AlterBucketStatement, AlterEventStatement,
-    AlterFieldStatement, AlterFunctionStatement, AlterIndexStatement, AlterModuleStatement,
+    AlterFieldStatement, AlterFunctionStatement, AlterIndexInit, AlterIndexStatement,
+    AlterModuleStatement,
     AlterParamStatement, AlterSequenceStatement, AlterTableStatement, AlterUserInit,
     AlterUserStatement, alter_analyzer, alter_api, alter_bucket, alter_event, alter_field,
     alter_function, alter_index, alter_module, alter_param, alter_sequence, alter_table,
@@ -265,9 +266,11 @@ pub use define_config::{
 pub use define_database::{DefineDatabaseStatement, define_database};
 pub use define_event::{DefineEventStatement, define_event};
 pub use define_field::{DefineFieldStatement, OnDelete, define_field};
-pub use define_function::{DefineFunctionStatement, FunctionArgument, define_function};
+pub use define_function::{
+    DefineFunctionInit, DefineFunctionStatement, FunctionArgument, define_function,
+};
 pub use define_index::{
-    DefineIndexStatement, DiskAnnOptions, Distance, FullTextAnalyzer, HnswOptions, VectorType,
+    DefineIndexInit, DefineIndexStatement, DiskAnnOptions, Distance, FullTextAnalyzer, HnswOptions, VectorType,
     define_index, diskann, fulltext_analyzer, hnsw,
 };
 pub use define_module::{
@@ -291,9 +294,9 @@ pub use info_result::{
 };
 pub use insert::{InsertStatement, Insertables, input_of, insert, insert_relation};
 pub use kill::{KillId, KillStatement, kill};
-pub use let_::{LetStatement, let_};
+pub use let_::{LetInit, LetStatement, let_};
 pub use live_select::{LiveEvent, LiveSelectStatement, LiveStream, live};
-pub use rebuild::{RebuildIndexStatement, rebuild_index};
+pub use rebuild::{RebuildIndexInit, RebuildIndexStatement, rebuild_index};
 pub use relate::{RelateOrUpdateStatement, RelateStatement, relate, relate_only};
 pub use remove::{
     RemoveAccessInit, RemoveAccessStatement, RemoveAnalyzerStatement, RemoveApiStatement,
