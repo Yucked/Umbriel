@@ -265,6 +265,14 @@ impl ModelReceiver {
         }
     }
 
+    /// The table of a `node`, `edge` or `view` model, checked as [`table`](Self::table) checks
+    /// it; an embedded `object` model, which has none, fails.
+    pub fn record_table(&self) -> ExtractorResult<&TableNameIdent> {
+        self.table()?.ok_or_else(|| {
+            syn::Error::new_spanned(&self.ident, "an embedded `object` model has no table").into()
+        })
+    }
+
     /// The `table_prefix`, checked: only a node or edge has one, and it is not empty. Table names
     /// are escaped when rendered, so it may hold any characters.
     pub fn table_prefix(&self) -> ExtractorResult<Option<&str>> {

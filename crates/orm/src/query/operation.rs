@@ -8,6 +8,7 @@ use crate::{
 keywords! {
     /// A SurrealQL binary operator.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[non_exhaustive]
     pub enum Operator: render {
         /// `=`
         Equal => "=",

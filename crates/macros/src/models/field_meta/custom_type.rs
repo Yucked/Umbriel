@@ -331,53 +331,38 @@ impl CustomType {
         }
     }
 
+    /// The last segment of the type's path; `None` when the type is not a path.
+    fn last_segment(&self) -> Option<&syn::PathSegment> {
+        let syn::Type::Path(path) = self.inner() else {
+            return None;
+        };
+        path.path.segments.last()
+    }
+
+    /// Whether the type is a path whose last segment is generic over a written type, not an
+    /// inferred `_`, and whose name satisfies `is_named`.
+    fn is_generic_named(&self, is_named: impl Fn(&syn::Ident) -> bool) -> bool {
+        let Some(segment) = self.last_segment() else {
+            return false;
+        };
+        let syn::PathArguments::AngleBracketed(args) = &segment.arguments else {
+            return false;
+        };
+        !matches!(
+            args.args.first(),
+            Some(syn::GenericArgument::Type(syn::Type::Infer(_)))
+        ) && is_named(&segment.ident)
+    }
+
     pub fn is_set(&self) -> bool {
-        let ty = &self.inner();
-        match ty {
-            syn::Type::Path(path) => {
-                let last_seg = path
-                    .path
-                    .segments
-                    .last()
-                    // invariant: a type path parsed from source has at least one segment.
-                    .expect("Must have at least one segment");
-                if let syn::PathArguments::AngleBracketed(args) = &last_seg.arguments {
-                    if let Some(syn::GenericArgument::Type(syn::Type::Infer(_))) = args.args.first()
-                    {
-                        return false;
-                    }
-                    last_seg.ident.to_string().to_lowercase() == "hashset"
-                        || last_seg.ident.to_string().to_lowercase() == "btreeset"
-                } else {
-                    false
-                }
-            }
-            _ => false,
-        }
+        self.is_generic_named(|ident| {
+            let name = ident.to_string().to_lowercase();
+            name == "hashset" || name == "btreeset"
+        })
     }
 
     pub fn is_vec(&self) -> bool {
-        let ty = &self.inner();
-        match ty {
-            syn::Type::Path(path) => {
-                let last_seg = path
-                    .path
-                    .segments
-                    .last()
-                    // invariant: a type path parsed from source has at least one segment.
-                    .expect("Must have at least one segment");
-                if let syn::PathArguments::AngleBracketed(args) = &last_seg.arguments {
-                    if let Some(syn::GenericArgument::Type(syn::Type::Infer(_))) = args.args.first()
-                    {
-                        return false;
-                    }
-                    last_seg.ident == "Vec"
-                } else {
-                    false
-                }
-            }
-            _ => false,
-        }
+        self.is_generic_named(|ident| ident == "Vec")
     }
 
     pub fn is_array_const(&self) -> bool {
@@ -390,121 +375,37 @@ impl CustomType {
     }
 
     pub fn raw_type_is_optional(&self) -> bool {
-        let ty = self.inner();
-        match ty {
-            syn::Type::Path(path) => {
-                let last_seg = path
-                    .path
-                    .segments
-                    .last()
-                    // invariant: a type path parsed from source has at least one segment.
-                    .expect("Must have at least one segment");
-                if let syn::PathArguments::AngleBracketed(args) = &last_seg.arguments {
-                    if let Some(syn::GenericArgument::Type(syn::Type::Infer(_))) = args.args.first()
-                    {
-                        return false;
-                    }
-                    last_seg.ident == RustType::Option.to_string()
-                } else {
-                    false
-                }
-            }
-            _ => false,
-        }
+        self.is_generic_named(|ident| *ident == RustType::Option.to_string())
     }
 
     pub fn raw_type_is_set(&self) -> bool {
-        let ty = self.inner();
-        match ty {
-            syn::Type::Path(path) => {
-                let last_seg = path
-                    .path
-                    .segments
-                    .last()
-                    // invariant: a type path parsed from source has at least one segment.
-                    .expect("Must have at least one segment");
-                if let syn::PathArguments::AngleBracketed(args) = &last_seg.arguments {
-                    if let Some(syn::GenericArgument::Type(syn::Type::Infer(_))) = args.args.first()
-                    {
-                        return false;
-                    }
-                    last_seg.ident == RustType::HashSet.to_string()
-                        || last_seg.ident == RustType::BTreeSet.to_string()
-                } else {
-                    false
-                }
-            }
-            syn::Type::Array(_) => false,
-            _ => false,
-        }
+        self.is_generic_named(|ident| {
+            *ident == RustType::HashSet.to_string() || *ident == RustType::BTreeSet.to_string()
+        })
     }
 
     pub fn raw_type_is_object(&self) -> bool {
-        let ty = self.inner();
-        match ty {
-            syn::Type::Path(path) => {
-                let last_seg = path
-                    .path
-                    .segments
-                    .last()
-                    // invariant: a type path parsed from source has at least one segment.
-                    .expect("Must have at least one segment");
-                if let syn::PathArguments::AngleBracketed(args) = &last_seg.arguments {
-                    if let Some(syn::GenericArgument::Type(syn::Type::Infer(_))) = args.args.first()
-                    {
-                        return false;
-                    }
-                    last_seg.ident == RustType::HashMap.to_string()
-                        || last_seg.ident == RustType::BTreeMap.to_string()
-                } else {
-                    false
-                }
-            }
-            syn::Type::Array(_) => false,
-            _ => false,
-        }
+        self.is_generic_named(|ident| {
+            *ident == RustType::HashMap.to_string() || *ident == RustType::BTreeMap.to_string()
+        })
     }
 
     pub fn raw_type_is_datetime(&self) -> bool {
-        let ty = self.inner();
-        match ty {
-            syn::Type::Path(type_path) => {
-                let last_segment = type_path
-                    .path
-                    .segments
-                    .last()
-                    // invariant: a type path parsed from source has at least one segment.
-                    .expect("Must have at least one segment");
-                last_segment.ident.to_string().to_lowercase()
-                    == RustType::DateTime.to_string().to_lowercase()
-            }
-            _ => false,
-        }
+        self.last_segment().is_some_and(|segment| {
+            segment.ident.to_string().to_lowercase()
+                == RustType::DateTime.to_string().to_lowercase()
+        })
     }
 
     pub fn raw_type_is_duration(&self) -> bool {
-        let ty = self.inner();
-        match ty {
-            syn::Type::Path(type_path) => {
-                let last_segment = type_path
-                    .path
-                    .segments
-                    .last()
-                    // invariant: a type path parsed from source has at least one segment.
-                    .expect("Must have at least one segment");
-                last_segment.ident == "Duration"
-            }
-            _ => false,
-        }
+        self.last_segment()
+            .is_some_and(|segment| segment.ident == "Duration")
     }
 
     /// The last path segment's name when it has no generic arguments, e.g. `Uuid` for
     /// `types::Uuid`; `None` for other types, so `std::ops::Range<i64>` is not `Range`.
     pub fn plain_type_ident(&self) -> Option<String> {
-        let syn::Type::Path(path) = self.inner() else {
-            return None;
-        };
-        let last_segment = path.path.segments.last()?;
+        let last_segment = self.last_segment()?;
         last_segment
             .arguments
             .is_none()
@@ -513,65 +414,40 @@ impl CustomType {
 
     /// The geometry kinds a geometry type holds; empty for `Geometry`, which holds any.
     pub fn raw_type_geometry_kind(&self) -> Option<Vec<GeometryKind>> {
-        let ty = &self.inner();
-        match ty {
-            syn::Type::Path(path) => {
-                let last_seg = path
-                    .path
-                    .segments
-                    .last()
-                    // invariant: a type path parsed from source has at least one segment.
-                    .expect("Must have at least one segment");
-                let kind = last_seg.ident.to_string().to_lowercase();
-
-                let kind = match kind.as_str() {
-                    "point" => GeometryKind::Point,
-                    "linestring" => GeometryKind::Line,
-                    "polygon" => GeometryKind::Polygon,
-                    "multipoint" => GeometryKind::MultiPoint,
-                    "multilinestring" => GeometryKind::MultiLine,
-                    "multipolygon" => GeometryKind::MultiPolygon,
-                    "geometrycollection" => GeometryKind::Collection,
-                    "geometry" => return Some(vec![]),
-                    _ => return None,
-                };
-                Some(vec![kind])
-            }
-            _ => None,
-        }
+        let kind = match self
+            .last_segment()?
+            .ident
+            .to_string()
+            .to_lowercase()
+            .as_str()
+        {
+            "point" => GeometryKind::Point,
+            "linestring" => GeometryKind::Line,
+            "polygon" => GeometryKind::Polygon,
+            "multipoint" => GeometryKind::MultiPoint,
+            "multilinestring" => GeometryKind::MultiLine,
+            "multipolygon" => GeometryKind::MultiPolygon,
+            "geometrycollection" => GeometryKind::Collection,
+            "geometry" => return Some(vec![]),
+            _ => return None,
+        };
+        Some(vec![kind])
     }
 
     fn get_type_inner_type(&self, potential_type_idents: &[RustType]) -> Option<CustomType> {
-        let ty = &self.inner();
-
-        let item_ty = match ty {
-            syn::Type::Path(type_path) => {
-                let last_segment = type_path
-                    .path
-                    .segments
-                    .last()
-                    // invariant: a type path parsed from source has at least one segment.
-                    .expect("Must have at least one segment");
-
-                if !potential_type_idents
-                    .iter()
-                    .any(|type_ident| last_segment.ident == type_ident.to_string())
-                {
-                    return None;
-                }
-                let item_ty = match last_segment.arguments {
-                    syn::PathArguments::AngleBracketed(ref args) => args.args.first(),
-                    _ => None,
-                };
-
-                match item_ty {
-                    Some(syn::GenericArgument::Type(ty)) => ty,
-                    _ => return None,
-                }
-            }
-            _ => return None,
+        let last_segment = self.last_segment()?;
+        if !potential_type_idents
+            .iter()
+            .any(|type_ident| last_segment.ident == type_ident.to_string())
+        {
+            return None;
+        }
+        let syn::PathArguments::AngleBracketed(args) = &last_segment.arguments else {
+            return None;
         };
-
+        let Some(syn::GenericArgument::Type(item_ty)) = args.args.first() else {
+            return None;
+        };
         Some(item_ty.clone().into())
     }
 

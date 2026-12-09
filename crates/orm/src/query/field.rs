@@ -31,6 +31,7 @@ pub struct Field {
 /// One step of a [`Field`] path.
 #[doc(hidden)]
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum IdiomPart {
     /// Caller-written idiom text, rendered verbatim.
     Raw(Cow<'static, str>),

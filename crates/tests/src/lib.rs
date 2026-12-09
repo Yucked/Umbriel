@@ -1,5 +1,10 @@
 //! Shared test support: the fixture models, a database of its own per test on a developer-started
 //! server (see `crates/tests/README.md`), and SurrealQL assertions.
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test support: a failed setup or check fails the test that called it"
+)]
 
 mod models;
 

@@ -18,8 +18,26 @@ debug = "line-tables-only"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
 
 [workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+indexing_slicing = "warn"
+print_stdout = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+redundant_clone = "warn"
+needless_collect = "warn"
+iter_over_hash_type = "warn"
+clone_on_ref_ptr = "warn"
+incompatible_msrv = "deny"
 inefficient_to_string = "deny"
 match_wildcard_for_single_variants = "deny"
 redundant_closure_for_method_calls = "deny"

@@ -94,17 +94,16 @@ impl<'a> ModelAttributes<'a> {
                 })
                 .collect();
 
-            // invariant: the path is the struct's identifier, and generics with parameters have
-            // their angle brackets.
-            path.segments
-                .last_mut()
-                .expect("Problem getting last segment of path. Path potentially empty.")
-                .arguments = PathArguments::AngleBracketed(syn::AngleBracketedGenericArguments {
-                colon2_token: None,
-                lt_token: generics.lt_token.expect("Missing lt token"),
-                args,
-                gt_token: generics.gt_token.expect("Missing gt token"),
-            });
+            // The path is the struct's identifier alone, so its one segment takes the arguments.
+            if let Some(segment) = path.segments.last_mut() {
+                segment.arguments =
+                    PathArguments::AngleBracketed(syn::AngleBracketedGenericArguments {
+                        colon2_token: None,
+                        lt_token: generics.lt_token.unwrap_or_default(),
+                        args,
+                        gt_token: generics.gt_token.unwrap_or_default(),
+                    });
+            }
         }
 
         Type::Path(syn::TypePath {

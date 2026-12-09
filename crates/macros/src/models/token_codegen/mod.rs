@@ -210,13 +210,19 @@ impl<'a> Codegen<'a> {
         self.struct_attributes_data.field_receiver = Some(field_receiver);
     }
 
-    // invariant: `parse_fields` sets the field receiver and model attributes before any codegen
-    // reads them.
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant: `parse_fields` sets the field receiver before any codegen reads it"
+    )]
     pub(crate) fn field_receiver(&self) -> &'a MyFieldReceiver {
         self.struct_attributes_data.field_receiver
             .expect("Field receiver has not been set. Make sure it has been set by calling set_field_receiver")
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant: `Codegen::new` sets the model attributes"
+    )]
     pub(crate) fn table_derive_attributes(&self) -> &'a ModelAttributes<'a> {
         self.struct_attributes_data
             .struct_basic_model_attributes

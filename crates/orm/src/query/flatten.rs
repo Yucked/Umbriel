@@ -24,6 +24,15 @@ impl StoredFields {
     /// Fails compilation, when evaluated in a constant, if a flattened object stores no field —
     /// its patch would assign nothing, so a conversion error could not surface — or if two stored
     /// names are equal: renames and flattened objects must not store two values under one key.
+    ///
+    /// # Panics
+    ///
+    /// On either condition, at compile time where `#[model]` evaluates it in a constant.
+    #[expect(
+        clippy::panic,
+        clippy::indexing_slicing,
+        reason = "a const assertion; `i` stays below the length"
+    )]
     pub const fn assert_valid(&self) {
         let mut i = 0;
         while i < self.flattened.len() {
@@ -35,6 +44,7 @@ impl StoredFields {
         self.assert_unique();
     }
 
+    #[expect(clippy::panic, reason = "a const assertion")]
     const fn assert_unique(&self) {
         let len = self.len();
         let mut i = 0;
@@ -53,6 +63,7 @@ impl StoredFields {
         }
     }
 
+    #[expect(clippy::indexing_slicing, reason = "`i` stays below the length")]
     const fn len(&self) -> usize {
         let mut len = self.own.len();
         let mut i = 0;
@@ -64,6 +75,13 @@ impl StoredFields {
     }
 
     /// The name at `index`, counting own names first, then each flattened object's in order.
+    /// Only the const assertions call it, with an index below [`len`](Self::len).
+    #[expect(
+        clippy::panic,
+        clippy::indexing_slicing,
+        reason = "invariant: the callers' index is below `len`, and each access is checked \
+                  against its slice's length"
+    )]
     const fn get(&self, index: usize) -> &'static str {
         if index < self.own.len() {
             return self.own[index];

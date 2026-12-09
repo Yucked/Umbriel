@@ -365,6 +365,7 @@ fn take_at<V: SurrealValue>(mut results: IndexedResults, index: usize) -> Result
 /// The statement of a response whose result [`Runnable::get_data_of`](crate::Runnable::get_data_of)
 /// decodes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StatementIndex {
     /// The statement at this position, from 0.
     At(usize),

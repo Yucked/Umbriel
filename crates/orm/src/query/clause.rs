@@ -17,6 +17,7 @@ pub fn where_(condition: impl Conditional) -> Filter {
 
 /// Used as argument in node and edges for filtering or selecting.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum ClauseType {
     /// Stands for `[*]`
     All,

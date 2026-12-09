@@ -488,11 +488,7 @@ impl ModelReceiver {
         let (impl_generics, ty_generics, where_clause) = self.generics().split_for_impl();
         let struct_marker = self.generics().phantom_marker_type();
         let vis = &self.vis;
-        // invariant: `table()` fails for a node or edge without one.
-        let table = self
-            .table()?
-            .expect("a node or edge has a table")
-            .as_string();
+        let table = self.record_table()?.as_string();
         let table_prefix = match self.table_prefix()? {
             Some(prefix) => quote!(::std::option::Option::Some(#prefix)),
             None => quote!(::std::option::Option::None),
@@ -762,8 +758,7 @@ impl ModelReceiver {
         let crate_name = get_crate_name();
         let struct_name_ident = &self.ident();
         let (impl_generics, ty_generics, where_clause) = self.generics().split_for_impl();
-        // invariant: `table()` fails for a node without one.
-        let table = self.table()?.expect("a node has a table").as_string();
+        let table = self.record_table()?.as_string();
         let explicit_generics =
             ModelAttributes::new(self)?.explicit_fully_qualified_generics_path();
         let VariablesModelMacro {
@@ -846,8 +841,7 @@ impl ModelReceiver {
         let crate_name = get_crate_name();
         let struct_name_ident = &self.ident();
         let (impl_generics, ty_generics, where_clause) = self.generics().split_for_impl();
-        // invariant: `table()` fails for an edge without one.
-        let table = self.table()?.expect("an edge has a table").as_string();
+        let table = self.record_table()?.as_string();
         let CommonIdents {
             table_name_checker, ..
         } = code_gen.common_idents();

@@ -50,36 +50,41 @@ impl Param {
     /// Validates a caller-supplied parameter name. This is the single rule for every
     /// caller-named parameter, at runtime and in macro-generated constants.
     pub const fn check(name: &str) -> Result<(), ParamNameError> {
-        let bytes = name.as_bytes();
-        if bytes.is_empty() {
+        let [first, rest @ ..] = name.as_bytes() else {
             return Err(ParamNameError::Empty);
-        }
-        if !(bytes[0].is_ascii_alphabetic() || bytes[0] == b'_') {
+        };
+        if !(first.is_ascii_alphabetic() || *first == b'_') {
             return Err(ParamNameError::InvalidCharacter);
         }
-        let mut i = 1;
-        while i < bytes.len() {
-            if !(bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+        let mut remaining = rest;
+        while let [byte, tail @ ..] = remaining {
+            if !(byte.is_ascii_alphanumeric() || *byte == b'_') {
                 return Err(ParamNameError::InvalidCharacter);
             }
-            i += 1;
+            remaining = tail;
         }
-        let prefix = GENERATED_PARAM_PREFIX.as_bytes();
-        if bytes.len() < prefix.len() {
-            return Ok(());
-        }
-        let mut i = 0;
-        while i < prefix.len() {
-            if bytes[i] != prefix[i] {
+        let mut name = name.as_bytes();
+        let mut prefix = GENERATED_PARAM_PREFIX.as_bytes();
+        while let [expected, prefix_tail @ ..] = prefix {
+            let [byte, name_tail @ ..] = name else {
+                return Ok(());
+            };
+            if *byte != *expected {
                 return Ok(());
             }
-            i += 1;
+            prefix = prefix_tail;
+            name = name_tail;
         }
         Err(ParamNameError::Reserved)
     }
 
     /// Fails compilation when evaluated in a constant with an invalid name. Emitted by macros.
+    ///
+    /// # Panics
+    ///
+    /// When `name` is invalid, at compile time where a macro evaluates it in a constant.
     #[doc(hidden)]
+    #[expect(clippy::panic, reason = "a const assertion")]
     pub const fn assert_valid(name: &str) {
         if let Err(error) = Self::check(name) {
             panic!("{}", error.message());

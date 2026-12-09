@@ -82,13 +82,11 @@ impl VisitMut for ReplaceSelfVisitor {
         if i.path.is_ident("Self") {
             let struct_ident = &self.struct_ident;
             i.path = parse_quote! { #struct_ident };
-            if !self.generics.args.is_empty() {
-                i.path
-                    .segments
-                    .last_mut()
-                    // invariant: the path was just set to the struct's identifier.
-                    .expect("Empty paths segments.")
-                    .arguments = PathArguments::AngleBracketed(self.generics.clone());
+            // The path was just set to the struct's identifier, whose one segment takes them.
+            if !self.generics.args.is_empty()
+                && let Some(segment) = i.path.segments.last_mut()
+            {
+                segment.arguments = PathArguments::AngleBracketed(self.generics.clone());
             }
         }
         visit_mut::visit_expr_path_mut(self, i);

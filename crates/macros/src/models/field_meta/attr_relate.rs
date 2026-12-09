@@ -27,6 +27,10 @@ create_custom_type_wrapper!(EdgeType);
 create_custom_type_wrapper!(EdgeTypeWithAggregatedGenerics);
 
 impl EdgeType {
+    #[expect(
+        clippy::expect_used,
+        reason = "invariant: an identifier with lifetime and identifier arguments is always a type"
+    )]
     pub fn aggregate_lifetime_and_generics_from_variations_of_a_type(
         edge_type_ident: &Ident,
         edge_types: &[Self],
@@ -65,7 +69,6 @@ impl EdgeType {
             quote! { #edge_type_ident }
         };
 
-        // invariant: an identifier with lifetime and identifier arguments is always a type.
         let edge_type = syn::parse2::<Type>(quoted_type).expect("Failed to parse edge type");
 
         edge_type.into()
