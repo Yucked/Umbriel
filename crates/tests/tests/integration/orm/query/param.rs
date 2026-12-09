@@ -40,6 +40,23 @@ async fn a_root_session_has_no_record() {
     assert_eq!(rd, Value::None);
 }
 
+/// #33 3.7: a parameter converts from a name, owned or borrowed, and from a reference, so every
+/// param builder takes `impl Into<Param>`; a reserved name still fails when rendered.
+#[test]
+fn a_param_converts_from_its_name() {
+    let borrowed = String::from("greeting");
+    assert_eq!(Param::from(borrowed.as_str()), Param::new("greeting"));
+    assert_eq!(Param::from(borrowed.clone()), Param::new("greeting"));
+    assert_eq!(Param::from(&Param::new("greeting")), Param::new("greeting"));
+    assert_eq!(
+        umbriel::statements::define_param("greeting")
+            .value("Hello")
+            .to_debug_sql(),
+        "DEFINE PARAM $greeting VALUE 'Hello';"
+    );
+    assert_render_error(&umbriel::statements::remove_param("_p0"), "reserved");
+}
+
 mod params {
     use super::*;
 

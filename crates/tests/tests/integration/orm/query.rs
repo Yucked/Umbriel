@@ -9,6 +9,7 @@ mod field;
 mod filter;
 mod flatten;
 mod function;
+mod idiom;
 mod links;
 mod merge;
 mod operation;
