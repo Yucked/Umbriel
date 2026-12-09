@@ -288,8 +288,9 @@ fn a_script_call_binds_its_arguments() {
     assert_eq!(query.sql(), "function($_p0) { return arguments[0] * 2; }");
 }
 
-fn doubled() -> umbriel::Function<kinds::Int> {
-    function!((21), "{ return arguments[0] * 2; }").typed::<kinds::Int>()
+/// JavaScript numbers are doubles, so SurrealDB returns the script's result as a float.
+fn doubled() -> umbriel::Function<kinds::Float> {
+    function!((21), "{ return arguments[0] * 2; }").typed::<kinds::Float>()
 }
 
 /// The embedded JavaScript runs with its arguments on a server that allows scripting.
@@ -298,7 +299,7 @@ async fn script_runs() {
     let (db, _guard) = db().await;
     holds(&db, &doubled(), "42").await;
     // Through `Function::run`, with the argument bound.
-    assert_eq!(bound::<i64, _>(&db, &doubled()).await, Some(42));
+    assert_eq!(bound::<f64, _>(&db, &doubled()).await, Some(42.0));
     holds(
         &db,
         &function!(
