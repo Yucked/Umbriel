@@ -12,11 +12,12 @@ futures. It re-exports the SDK client and connection types ([`Surreal`], [`Conne
 and its own macros.
 
 Features pass the SDK's engines and transports through under the SDK's names. The default is
-`protocol-ws` with `rustls`. `protocol-http`, `protocol-grpc`, `native-tls`, `kv-mem`,
+`protocol-ws` with `rustls`, plus `script-calls`. `protocol-http`, `protocol-grpc`, `native-tls`, `kv-mem`,
 `kv-rocksdb`, `kv-surrealkv`, `kv-indxdb`, `kv-tikv`, `scripting`, `http`, `jwks`, `ml` and
 `cjk` are opt-in. `parse` enables `umbriel::parse::value`, and `migrations` enables `umbriel::migrations` and its
-command line. `script-calls` enables embedded JavaScript calls (`functions::function!`), checked
-with SurrealDB's own script lexer; `scripting` implies it.
+command line. `script-calls`, on by default, enables embedded JavaScript calls
+(`functions::function!`), checked with SurrealDB's own script lexer; `scripting` implies it and
+adds the embedded engine's JavaScript runtime.
 
 Endpoints, namespaces, databases and credentials come from the application's configuration. The
 credential types are in [`opt::auth`](crate::opt::auth).

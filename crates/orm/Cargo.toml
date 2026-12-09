@@ -10,7 +10,7 @@ description = { workspace = true }
 workspace = true
 
 [features]
-default = ["protocol-ws", "rustls"]
+default = ["protocol-ws", "rustls", "script-calls"]
 
 # SurrealDB SDK passthroughs: transports, TLS, embedded engines and server capabilities.
 protocol-ws = ["surrealdb/protocol-ws"]
@@ -35,7 +35,8 @@ cjk = ["surrealdb/cjk"]
 # Offline SurrealQL value parsing (`umbriel::parse::value`).
 parse = ["surrealdb/parse"]
 # Embedded JavaScript calls (`function!`), on any engine or server that allows scripting. A body is
-# checked with SurrealDB's own script lexer, so this adds its unstable parser crate.
+# checked with SurrealDB's own script lexer, so this adds its unstable parser crate. On by default,
+# so callers kept `function!` when it moved behind this feature; QuickJS stays behind `scripting`.
 script-calls = ["dep:surrealdb-syn"]
 
 # Exposes internals to `crates/tests`; not part of the public API.
