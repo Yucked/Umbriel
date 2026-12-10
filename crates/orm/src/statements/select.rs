@@ -506,6 +506,11 @@ enum SelectionType {
 
 /// Select statement initializer
 #[derive(Debug, Clone, PartialEq)]
+#[must_use]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an independent clause of the statement, not a state"
+)]
 pub struct SelectStatementInit {
     selection_type: SelectionType,
     projections: Vec<ValueLike>,
@@ -900,6 +905,7 @@ impl SelectStatementInit {
 /// or `SPLIT` that does not match fails with [`Error::Conversion`](crate::Error::Conversion)
 /// when the result is decoded. Those clauses reset `O` to [`Value`] for that reason, so the
 /// shape they produce is always named by the caller.
+#[must_use]
 pub struct SelectStatement<O = Value, C = Many> {
     select: SelectStatementInit,
     output: PhantomData<fn() -> (O, C)>,
@@ -947,7 +953,7 @@ impl<O, C: Cardinality> SelectStatement<O, C> {
     pub fn decode<P: SurrealValue>(self) -> SelectStatement<P, C> {
         self.retype()
     }
-    /// Adds a condition to the `` clause of the SQL query.
+    /// Adds a condition to the `WHERE` clause of the SQL query.
     ///
     /// # Arguments
     ///

@@ -117,6 +117,7 @@ struct Branches {
 
 /// An IF statement awaiting its body.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct IfStatement {
     condition: Filter,
 }
@@ -160,6 +161,7 @@ impl ThenExpression {
 }
 
 /// An `ELSE IF` branch awaiting its body.
+#[must_use]
 pub struct ElseIfStatement {
     branches: Branches,
     condition: Filter,
@@ -177,6 +179,7 @@ impl ElseIfStatement {
 }
 
 /// An IF statement with its final `ELSE` branch.
+#[must_use]
 pub struct ElseStatement(Branches);
 
 impl ElseStatement {
@@ -188,6 +191,7 @@ impl ElseStatement {
 
 /// if else flow builder
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct IfElseStatement(Branches);
 
 impl Statement for IfElseStatement {

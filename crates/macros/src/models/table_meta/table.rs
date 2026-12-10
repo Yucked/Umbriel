@@ -9,7 +9,7 @@ impl TableNameIdent {
     pub(crate) fn validate_and_return(
         &self,
         struct_name_ident: &StructIdent,
-        relax_table: &Option<bool>,
+        relax_table: Option<bool>,
     ) -> ExtractorResult<&Self> {
         let table = self;
         let expected_table = struct_name_ident.unraw().to_string().to_snake_case();
@@ -22,7 +22,7 @@ impl TableNameIdent {
                 ),
             )
             .into());
-        };
+        }
 
         Ok(self)
     }
@@ -33,12 +33,10 @@ impl TableNameIdent {
     }
 }
 
-pub struct TableNameAsString(String);
+pub(crate) struct TableNameAsString(String);
 
 impl ToTokens for TableNameAsString {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        let table = self.0.to_string();
-        let table = quote!(#table);
-        table.to_tokens(tokens);
+        self.0.to_tokens(tokens);
     }
 }

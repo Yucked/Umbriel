@@ -106,6 +106,11 @@
 //!   is renamed.
 //!
 //! Upgrading this crate never changes stored data or applied files by itself.
+#![expect(
+    clippy::wildcard_imports,
+    reason = "the migration modules share `crate::migrations::*` as their prelude; the lint's \
+              lists name traits they never call"
+)]
 
 /// The migration command line, run from a binary that names the codebase's resources. Behind
 /// the `cli` feature, which adds `clap`, `inquire` and `pretty_env_logger`; the rest of this

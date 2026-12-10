@@ -3,12 +3,6 @@ use quote::quote;
 
 use crate::models::*;
 
-create_tokenstream_wrapper!(
-/// Genera
-=>
-ListSimpleTraversalMethod
-);
-
 use super::{Codegen, RelationType};
 
 /// The schema type of a model, named through `SchemaGetter` where the model is declared, so no
@@ -19,14 +13,14 @@ fn schema_of(model: &impl quote::ToTokens) -> TokenStream {
 }
 
 impl Codegen<'_> {
-    pub fn is_in_or_out_edge_node(&self) -> ExtractorResult<bool> {
+    pub(crate) fn is_in_or_out_edge_node(&self) -> ExtractorResult<bool> {
         Ok(self
             .field_receiver()
-            .db_field_name(&self.table_derive_attributes().casing()?)?
-            .is_in_or_out_edge_node(&self.data_type()))
+            .db_field_name(self.table_derive_attributes().casing()?)?
+            .is_in_or_out_edge_node(self.data_type()))
     }
 
-    pub fn create_link_methods(&mut self) -> ExtractorResult<()> {
+    pub(crate) fn create_link_methods(&mut self) -> ExtractorResult<()> {
         let table_derive_attrs = self.table_derive_attributes();
         let field_receiver = self.field_receiver();
 
@@ -34,11 +28,11 @@ impl Codegen<'_> {
         match field_receiver.to_relation_type(table_derive_attrs) {
             RelationType::LinkSelf(link_self) => {
                 let link_one = link_self.to_linkone_attr_type(table_derive_attrs);
-                let meta = self.link_one(link_one?)?;
+                let meta = self.link_one(&link_one)?;
                 metas.push(meta);
             }
             RelationType::LinkOne(link_one) => {
-                let meta = self.link_one(link_one)?;
+                let meta = self.link_one(&link_one)?;
                 metas.push(meta);
             }
             RelationType::LinkMany(link_many) => {
@@ -86,15 +80,17 @@ impl Codegen<'_> {
         Ok(())
     }
 
-    pub fn list_simple(&self) -> ExtractorResult<LinkMethodMeta> {
+    pub(crate) fn list_simple(&self) -> ExtractorResult<LinkMethodMeta> {
         let crate_name = get_crate_name();
         let table_derive_attrs = self.table_derive_attributes();
         let field_receiver = self.field_receiver();
         let struct_casing = table_derive_attrs.casing()?;
-        let field_ident_normalized = field_receiver.field_ident_normalized(&struct_casing)?;
-        let db_field_name = field_receiver.db_field_name(&struct_casing)?;
+        let field_ident_normalized = field_receiver.field_ident_normalized(struct_casing)?;
+        let db_field_name = field_receiver.db_field_name(struct_casing)?;
 
+        let doc = format!("The path to the list `{db_field_name}`, filtered by `clause`.");
         let record_link_default_alias_as_method = quote!(
+            #[doc = #doc]
             pub fn #field_ident_normalized(&self, clause: impl ::std::convert::Into<#crate_name::NodeAliasClause>) -> #crate_name::Field {
                 let clause: #crate_name::NodeAliasClause = clause.into();
                 let mut field = #crate_name::Field::from(self).with_field(#db_field_name);
@@ -109,19 +105,21 @@ impl Codegen<'_> {
         })
     }
 
-    fn link_one(&self, link_one: LinkOneAttrType) -> ExtractorResult<LinkMethodMeta> {
+    fn link_one(&self, link_one: &LinkOneAttrType) -> ExtractorResult<LinkMethodMeta> {
         let crate_name = get_crate_name();
         let table_derive_attrs = self.table_derive_attributes();
         let struct_casing = table_derive_attrs.casing()?;
         let field_receiver = self.field_receiver();
-        let db_field_name = field_receiver.db_field_name(&struct_casing)?;
-        let field_ident_normalized = field_receiver.field_ident_normalized(&struct_casing)?;
+        let db_field_name = field_receiver.db_field_name(struct_casing)?;
+        let field_ident_normalized = field_receiver.field_ident_normalized(struct_casing)?;
         let VariablesModelMacro {
             __________connect, ..
         } = VariablesModelMacro::new();
-        let schema = schema_of(&link_one);
+        let schema = schema_of(link_one);
 
+        let doc = format!("The linked record's paths, through `{db_field_name}`.");
         let record_link_default_alias_as_method = quote!(
+            #[doc = #doc]
             pub fn #field_ident_normalized(&self) -> #schema {
                 <#schema>::#__________connect(
                     self,
@@ -144,14 +142,16 @@ impl Codegen<'_> {
         let table_derive_attrs = self.table_derive_attributes();
         let field_attr = self.field_receiver();
         let struct_casing = table_derive_attrs.casing()?;
-        let field_ident_normalized = field_attr.field_ident_normalized(&struct_casing)?;
-        let db_field_name = field_attr.db_field_name(&struct_casing)?;
+        let field_ident_normalized = field_attr.field_ident_normalized(struct_casing)?;
+        let db_field_name = field_attr.db_field_name(struct_casing)?;
         let VariablesModelMacro {
             __________connect, ..
         } = VariablesModelMacro::new();
         let schema = schema_of(link_many_node_type);
 
+        let doc = format!("The linked records' paths, through `{db_field_name}` filtered by `clause`.");
         let link_field_method = quote!(
+            #[doc = #doc]
             pub fn #field_ident_normalized(&self, clause: impl ::std::convert::Into<#crate_name::NodeAliasClause>) -> #schema {
                 let clause: #crate_name::NodeAliasClause = clause.into();
                 <#schema>::#__________connect(
@@ -170,7 +170,7 @@ impl Codegen<'_> {
         })
     }
 
-    pub fn nest_object(
+    pub(crate) fn nest_object(
         &self,
         embedded_object: &NestObjectAttrType,
     ) -> ExtractorResult<LinkMethodMeta> {
@@ -178,14 +178,16 @@ impl Codegen<'_> {
         let table_derive_attrs = self.table_derive_attributes();
         let struct_casing = table_derive_attrs.casing()?;
         let field_receiver = self.field_receiver();
-        let field_ident_normalized = field_receiver.field_ident_normalized(&struct_casing)?;
-        let db_field_name = field_receiver.db_field_name(&struct_casing)?;
+        let field_ident_normalized = field_receiver.field_ident_normalized(struct_casing)?;
+        let db_field_name = field_receiver.db_field_name(struct_casing)?;
         let VariablesModelMacro {
             __________connect, ..
         } = VariablesModelMacro::new();
         let schema = schema_of(embedded_object);
 
+        let doc = format!("The embedded object's paths, under `{db_field_name}`.");
         let connect_object_field_method = quote!(
+            #[doc = #doc]
             pub fn #field_ident_normalized(&self) -> #schema {
                 <#schema>::#__________connect(
                     self,
@@ -203,19 +205,21 @@ impl Codegen<'_> {
         })
     }
 
-    pub fn nest_array(&self, nested_array: &NestArrayAttrType) -> ExtractorResult<LinkMethodMeta> {
+    pub(crate) fn nest_array(&self, nested_array: &NestArrayAttrType) -> ExtractorResult<LinkMethodMeta> {
         let crate_name = get_crate_name();
         let table_derive_attrs = self.table_derive_attributes();
         let struct_casing = table_derive_attrs.casing()?;
         let field_receiver = self.field_receiver();
-        let field_ident_normalized = field_receiver.field_ident_normalized(&struct_casing)?;
-        let db_field_name = field_receiver.db_field_name(&struct_casing)?;
+        let field_ident_normalized = field_receiver.field_ident_normalized(struct_casing)?;
+        let db_field_name = field_receiver.db_field_name(struct_casing)?;
         let VariablesModelMacro {
             __________connect, ..
         } = VariablesModelMacro::new();
         let schema = schema_of(nested_array);
 
+        let doc = format!("The embedded objects' paths, under `{db_field_name}` filtered by `clause`.");
         let record_link_default_alias_as_method = quote!(
+            #[doc = #doc]
             pub fn #field_ident_normalized(
                 &self,
                 clause: impl ::std::convert::Into<#crate_name::ObjectClause>
@@ -250,7 +254,7 @@ create_tokenstream_wrapper!(
 LinkFieldTraversalMethodToken
 );
 
-pub struct LinkMethodMeta {
+pub(crate) struct LinkMethodMeta {
     foreign_node_type_validator: ForeignNodeTypeValidator,
     link_field_method: LinkFieldTraversalMethodToken,
 }
@@ -259,10 +263,10 @@ impl LinkSelfAttrType {
     pub(crate) fn to_linkone_attr_type(
         &self,
         table_derive_attrs: &ModelAttributes,
-    ) -> ExtractorResult<LinkOneAttrType> {
-        Ok(LinkOneAttrType(
-            self.replace_self_with_current_struct_concrete_type(table_derive_attrs)?
+    ) -> LinkOneAttrType {
+        LinkOneAttrType(
+            self.replace_self_with_current_struct_concrete_type(table_derive_attrs)
                 .into_inner(),
-        ))
+        )
     }
 }

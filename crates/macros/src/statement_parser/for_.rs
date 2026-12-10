@@ -13,7 +13,7 @@ use super::{
 };
 
 #[derive(Debug, Clone)]
-pub enum Iterable {
+pub(crate) enum Iterable {
     Expr(Expr),
     Ident(Ident),
 }
@@ -43,7 +43,7 @@ impl Parse for Iterable {
 }
 
 #[derive(Debug, Clone)]
-pub struct ForLoopMetaParser {
+pub(crate) struct ForLoopMetaParser {
     pub iteration_param: Ident,
     pub iterable: Iterable,
     pub body: QueriesChainParser,
@@ -102,7 +102,7 @@ impl Parse for ForLoopMetaParser {
 }
 
 #[derive(Debug, Clone)]
-pub struct ForLoopStatementParser {
+pub(crate) struct ForLoopStatementParser {
     pub meta_content: Box<ForLoopMetaParser>,
 }
 
@@ -124,12 +124,12 @@ impl Parse for ForLoopStatementParser {
     }
 }
 
-pub struct TokenizedForLoop {
+pub(crate) struct TokenizedForLoop {
     pub query_chain: TokenStream,
 }
 
 impl ForLoopMetaParser {
-    pub fn tokenize(&self) -> TokenizedForLoop {
+    pub(crate) fn tokenize(&self) -> TokenizedForLoop {
         let ForLoopMetaParser {
             iteration_param,
             iterable,
@@ -171,7 +171,7 @@ impl ForLoopMetaParser {
 }
 
 /// `for_!`: the loop as one expression, so it can be bound or passed on.
-pub fn for_loop_without_for_keyword(input: TokenStream) -> TokenStream {
+pub(crate) fn for_loop_without_for_keyword(input: TokenStream) -> TokenStream {
     let for_loop_content = syn::parse_macro_input!(input as ForLoopMetaParser);
     for_loop_content.tokenize().query_chain
 }

@@ -178,9 +178,9 @@ mod schema_changes {
     }
 
     #[track_caller]
-    fn assert_redacted(result: MigrationResult<()>, expected: ResourceKey) {
+    fn assert_redacted(result: MigrationResult<()>, expected: &ResourceKey) {
         match result {
-            Err(MigrationError::RedactedDefinition { key }) => assert_eq!(key, expected),
+            Err(MigrationError::RedactedDefinition { key }) => assert_eq!(&key, expected),
             other => panic!("expected RedactedDefinition, got {other:?}"),
         }
     }
@@ -202,18 +202,6 @@ mod schema_changes {
 
     #[tokio::test]
     async fn unchanged_secrets_are_no_change() {
-        let (_temp, dir) = migration_dir();
-        write_migration(
-            &dir,
-            MigrationFlag::TwoWay,
-            &format!(
-                "{}\n{}",
-                reporting_user(UserRole::Viewer),
-                customer_definition("1h")
-            ),
-            "",
-        );
-
         #[derive(Debug, Clone)]
         struct Secrets;
         impl DbResources for Secrets {
@@ -226,6 +214,18 @@ mod schema_changes {
             }
         }
 
+        let (_temp, dir) = migration_dir();
+        write_migration(
+            &dir,
+            MigrationFlag::TwoWay,
+            &format!(
+                "{}\n{}",
+                reporting_user(UserRole::Viewer),
+                customer_definition("1h")
+            ),
+            "",
+        );
+
         generate(&dir, MigrationFlag::TwoWay, Secrets, disallow_empty())
             .await
             .expect("generates");
@@ -237,7 +237,7 @@ mod schema_changes {
         let (_temp, dir) = migration_dir();
         assert_redacted(
             generate(&dir, MigrationFlag::TwoWay, UserResources, disallow_empty()).await,
-            user(),
+            &user(),
         );
 
         let (_temp, dir) = migration_dir();
@@ -249,7 +249,7 @@ mod schema_changes {
                 disallow_empty(),
             )
             .await,
-            customer(),
+            &customer(),
         );
     }
 
@@ -270,7 +270,7 @@ mod schema_changes {
                 disallow_empty(),
             )
             .await,
-            user(),
+            &user(),
         );
 
         let (_temp, dir) = migration_dir();
@@ -283,7 +283,7 @@ mod schema_changes {
                 disallow_empty(),
             )
             .await,
-            customer(),
+            &customer(),
         );
     }
 
@@ -305,7 +305,7 @@ mod schema_changes {
                 disallow_empty(),
             )
             .await,
-            user(),
+            &user(),
         );
 
         let (_temp, dir) = migration_dir();

@@ -1169,7 +1169,7 @@ mod compiles_fetch_inputs {
         assert_sql(
             &values(Member::select().fetch(vec![
                 ValueLike::from(wallet.clone()),
-                ValueLike::from(employer.clone()),
+                ValueLike::from(employer),
             ])),
             two,
         );

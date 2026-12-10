@@ -29,16 +29,19 @@ impl FileContent {
     }
 
     /// The content as bytes.
+    #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         self.0.as_bytes()
     }
 
     /// The content as text.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Whether there is no content.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

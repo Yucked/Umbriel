@@ -1,3 +1,7 @@
+//! The procedural macros behind `umbriel`: the model attribute and derives, the compile-time
+//! checked query macros, and migration embedding. Use them through `umbriel`'s re-exports, which
+//! carry their documentation and examples.
+
 use darling::FromDeriveInput;
 use proc_macro::TokenStream;
 use quote::quote;
@@ -6,6 +10,10 @@ use syn::{DeriveInput, LitStr, parse_macro_input};
 mod embed_migrations;
 mod helpers;
 mod kind;
+#[expect(
+    clippy::wildcard_imports,
+    reason = "the model codegen modules share `crate::models::*` as their prelude"
+)]
 mod models;
 mod models_union;
 mod query;
@@ -29,7 +37,7 @@ fn derive_with<T: FromDeriveInput + quote::ToTokens>(input: TokenStream) -> Toke
 /// Declares a model; documented on its re-export, `umbriel::model`.
 #[proc_macro_attribute]
 pub fn model(args: TokenStream, item: TokenStream) -> TokenStream {
-    models::model_attribute(args.into(), item.into()).into()
+    models::model_attribute(args.into(), &item.into()).into()
 }
 
 /// Generates a model's code; added by `#[umbriel::model]`, which passes the model kind and
@@ -61,11 +69,15 @@ pub fn models_derive(input: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Records a struct's fields and their types so `pick!` can build a struct from some of them;
+/// documented on its re-export, `umbriel::Pickable`.
 #[proc_macro_derive(Pickable)]
 pub fn pickable_derive(input: TokenStream) -> TokenStream {
     derive_with::<TableDeriveAttributesPickable>(input)
 }
 
+/// Declares a struct with some of a `Pickable` struct's fields; documented on its re-export,
+/// `umbriel::pick`.
 #[proc_macro]
 pub fn pick(input: TokenStream) -> TokenStream {
     match syn::parse::<PickedMeta>(input) {
@@ -74,6 +86,8 @@ pub fn pick(input: TokenStream) -> TokenStream {
     }
 }
 
+/// Embeds a migration directory, `migrations` by default, in the binary; documented on its
+/// re-export, `umbriel::migrations::embed_migrations`.
 #[proc_macro]
 pub fn embed_migrations(input: TokenStream) -> TokenStream {
     embed_migrations::generate_embedded_migrations(input.into()).into()

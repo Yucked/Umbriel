@@ -28,7 +28,7 @@ fn single_links_store_the_id_and_decode_any_form() {
     // A fetched record is stored as its id.
     assert_eq!(
         fetched.into_value(),
-        Value::RecordId(sword.id.clone().into_inner())
+        Value::RecordId(sword.id.into_inner())
     );
 
     assert!(

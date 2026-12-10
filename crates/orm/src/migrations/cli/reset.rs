@@ -10,6 +10,7 @@ use crate::migrations::{
 /// Resets migrations. Deletes all migration files, migration table and reinitializes
 /// migrations.
 #[derive(Args, Debug, Clone)]
+#[must_use]
 pub struct Reset {
     /// Name of the first migration file(s) to reinitialize to
     #[arg(long)]
@@ -53,11 +54,13 @@ impl Reset {
     /// files in, beside `dir`, until its migration is applied. A reset resolves its directory to
     /// the canonical path first, so for a `dir` reached through a symbolic link this names the
     /// backup beside the link, not the one the reset uses.
+    #[must_use]
     pub fn backup_dir(dir: &Path) -> PathBuf {
         replacement::reset_backup_dir(dir)
     }
 
     /// Whether the reinitialized migrations are two-way.
+    #[must_use]
     pub fn reversible(&self) -> bool {
         self.reversible
     }

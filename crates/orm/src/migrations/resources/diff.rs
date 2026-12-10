@@ -116,8 +116,7 @@ impl<'a> SchemaDiff<'a> {
         for table in tables {
             let models = models
                 .get(&Table::new(table))
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+                .map_or_default(Vec::as_slice);
             field_changes(table, left, right, models, prompter, &mut changes)?;
         }
 
@@ -153,6 +152,46 @@ impl<'a> SchemaDiff<'a> {
                 (!tables.contains(table)).then(|| format!("REMOVE FIELD {} ON {table}", key.name))
             }))
             .collect()
+    }
+
+    /// The changes as steps in one direction (`up` or back): the definitions in dependency
+    /// order, and the removals in reverse, without those a removed table takes with it.
+    fn steps(&self, up: bool) -> (Vec<Step<'_>>, Vec<Step<'_>>) {
+        let mut defines = Vec::new();
+        let mut removes = Vec::new();
+        for change in &self.changes {
+            match change {
+                Change::Create(key) if up => defines.push(Step::Create(key)),
+                Change::Create(key) => removes.push(Step::Remove(key)),
+                Change::Remove(key) if up => removes.push(Step::Remove(key)),
+                Change::Remove(key) => defines.push(Step::Create(key)),
+                Change::Update(key) => defines.push(Step::Update(key)),
+                Change::Rename { table, old, new } => defines.push(Step::Rename {
+                    table,
+                    from: if up { old } else { new },
+                    to: if up { new } else { old },
+                }),
+            }
+        }
+        defines.sort_by(|a, b| a.order().cmp(&b.order()));
+        removes.sort_by(|a, b| b.order().cmp(&a.order()));
+
+        // Removing a table removes its fields, indexes and events with it.
+        let removed_tables = removes
+            .iter()
+            .filter_map(|step| match step {
+                Step::Remove(key) if key.kind == ResourceKind::Table => Some(key.name.as_str()),
+                _ => None,
+            })
+            .collect::<HashSet<_>>();
+        removes.retain(|step| match step {
+            Step::Remove(key) => key
+                .table
+                .as_deref()
+                .is_none_or(|table| !removed_tables.contains(table)),
+            _ => true,
+        });
+        (defines, removes)
     }
 
     /// The statements that take the database from one schema to the other: `Up` from the
@@ -200,42 +239,7 @@ impl<'a> SchemaDiff<'a> {
             Direction::Up => (self.left, self.right),
             Direction::Down => (self.right, self.left),
         };
-        let up = matches!(direction, Direction::Up);
-
-        let mut defines = Vec::new();
-        let mut removes = Vec::new();
-        for change in &self.changes {
-            match change {
-                Change::Create(key) if up => defines.push(Step::Create(key)),
-                Change::Create(key) => removes.push(Step::Remove(key)),
-                Change::Remove(key) if up => removes.push(Step::Remove(key)),
-                Change::Remove(key) => defines.push(Step::Create(key)),
-                Change::Update(key) => defines.push(Step::Update(key)),
-                Change::Rename { table, old, new } => defines.push(Step::Rename {
-                    table,
-                    from: if up { old } else { new },
-                    to: if up { new } else { old },
-                }),
-            }
-        }
-        defines.sort_by(|a, b| a.order().cmp(&b.order()));
-        removes.sort_by(|a, b| b.order().cmp(&a.order()));
-
-        // Removing a table removes its fields, indexes and events with it.
-        let removed_tables = removes
-            .iter()
-            .filter_map(|step| match step {
-                Step::Remove(key) if key.kind == ResourceKind::Table => Some(key.name.as_str()),
-                _ => None,
-            })
-            .collect::<HashSet<_>>();
-        removes.retain(|step| match step {
-            Step::Remove(key) => key
-                .table
-                .as_deref()
-                .is_none_or(|table| !removed_tables.contains(table)),
-            _ => true,
-        });
+        let (defines, removes) = self.steps(matches!(direction, Direction::Up));
 
         // Index updates are planned first: whether one redefines its index decides whether an
         // analyzer change still needs to rebuild it.

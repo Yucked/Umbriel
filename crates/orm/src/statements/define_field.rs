@@ -13,6 +13,7 @@ impl_permissions!(per_for: DefineFieldStatement);
 /// A statement for defining a Field. Syntax:
 /// <https://surrealdb.com/docs/surrealql/statements/define/field>.
 #[derive(Clone, Debug)]
+#[must_use]
 pub struct DefineFieldStatement {
     field: Field,
     table: Option<Name<Table>>,
@@ -25,8 +26,14 @@ pub struct DefineFieldStatement {
     computed: Option<ValueLike>,
     assert: Option<Filter>,
     inline: bool,
-    reference: Option<Option<OnDelete>>,
+    reference: Option<Reference>,
     permissions: PermissionsClause,
+}
+
+/// A `REFERENCE` clause, with the policy its `ON DELETE` names, if any.
+#[derive(Clone, Debug)]
+struct Reference {
+    on_delete: Option<OnDelete>,
 }
 
 /// What deleting a record does to the records whose `REFERENCE` field points to it.
@@ -147,14 +154,16 @@ impl DefineFieldStatement {
     /// );
     /// ```
     pub fn reference(mut self) -> Self {
-        self.reference = Some(None);
+        self.reference = Some(Reference { on_delete: None });
         self
     }
 
     /// `REFERENCE ON DELETE @policy`: [`reference`](Self::reference) with the policy deleting a
     /// linked record follows.
     pub fn reference_on_delete(mut self, policy: OnDelete) -> Self {
-        self.reference = Some(Some(policy));
+        self.reference = Some(Reference {
+            on_delete: Some(policy),
+        });
         self
     }
 
@@ -453,9 +462,9 @@ impl Statement for DefineFieldStatement {
             out.push_str(" ASSERT ").push(assertion);
         }
 
-        if let Some(policy) = &self.reference {
+        if let Some(reference) = &self.reference {
             out.push_str(" REFERENCE");
-            if let Some(policy) = policy {
+            if let Some(policy) = &reference.on_delete {
                 out.push_str(" ON DELETE ");
                 match policy {
                     OnDelete::Reject => {

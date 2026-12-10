@@ -3,7 +3,12 @@
 #![expect(
     clippy::expect_used,
     clippy::panic,
+    clippy::missing_panics_doc,
     reason = "test support: a failed setup or check fails the test that called it"
+)]
+#![expect(
+    missing_docs,
+    reason = "test fixtures and helpers, not a published API; most are named for what they are"
 )]
 
 mod models;
@@ -86,6 +91,7 @@ pub async fn bound<T: SurrealValue, K: KindOf>(
 }
 
 /// 2021-11-01T08:30:17Z, a Monday.
+#[must_use]
 pub fn datetime() -> chrono::DateTime<chrono::Utc> {
     chrono::DateTime::from_timestamp(1_635_755_417, 0).expect("valid timestamp")
 }
@@ -169,6 +175,7 @@ pub fn assert_render_error(statement: &impl Render, message: &str) {
 /// The failed statement's index, its error and the number of other failed statements of a run
 /// expected to fail.
 #[track_caller]
+#[must_use]
 pub fn statement_error(
     result: umbriel::Result<surrealdb::IndexedResults>,
 ) -> (usize, surrealdb::Error, usize) {
@@ -206,6 +213,7 @@ pub enum Endpoint {
 
 impl Endpoint {
     /// The URL configured for this endpoint. Panics, naming the variable, when it is not set.
+    #[must_use]
     pub fn url(self) -> String {
         config(match self {
             Endpoint::Main => "UMBRIEL_TEST_URL",
@@ -221,6 +229,7 @@ fn config(name: &str) -> String {
 }
 
 /// The configured root user.
+#[must_use]
 pub fn root() -> Root {
     Root {
         username: config("UMBRIEL_TEST_USER"),
@@ -236,7 +245,7 @@ pub async fn bounded<T, E: Display>(
     match tokio::time::timeout(WAIT, future).await {
         Ok(Ok(value)) => value,
         Ok(Err(error)) => panic!("{what}: {error}"),
-        Err(_) => panic!("{what}: no answer within {WAIT:?}"),
+        Err(elapsed) => panic!("{what}: no answer within {WAIT:?} ({elapsed})"),
     }
 }
 
@@ -357,11 +366,13 @@ pub struct TestDb {
 
 impl TestDb {
     /// The namespace the database is in.
+    #[must_use]
     pub fn namespace(&self) -> &str {
         NAMESPACE
     }
 
     /// The database's name.
+    #[must_use]
     pub fn database(&self) -> &str {
         &self.database
     }
@@ -377,6 +388,7 @@ pub struct TestNamespace {
 
 impl TestNamespace {
     /// The namespace's name.
+    #[must_use]
     pub fn namespace(&self) -> &str {
         &self.namespace
     }

@@ -37,6 +37,7 @@ pub fn define_namespace(namespace: impl Into<Name<Namespace>>) -> DefineNamespac
 }
 
 /// Define namespace
+#[must_use]
 pub struct DefineNamespaceStatement {
     namespace: Name<Namespace>,
     options: DefineOptions,

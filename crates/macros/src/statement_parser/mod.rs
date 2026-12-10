@@ -1,11 +1,11 @@
-pub mod define_function;
-pub mod for_;
-pub mod helpers;
-pub mod if_else;
-pub mod let_;
-pub mod query;
-pub mod query_chain;
-pub mod return_;
-pub mod transaction;
+pub(crate) mod define_function;
+pub(crate) mod for_;
+pub(crate) mod helpers;
+pub(crate) mod if_else;
+pub(crate) mod let_;
+pub(crate) mod query;
+pub(crate) mod query_chain;
+pub(crate) mod return_;
+pub(crate) mod transaction;
 
-pub use define_function::define_function;
+pub(crate) use define_function::define_function;

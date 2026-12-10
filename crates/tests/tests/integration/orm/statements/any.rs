@@ -30,7 +30,7 @@ pub struct Tag {
 }
 
 #[derive(Debug, Clone, PartialEq, Models)]
-pub enum Item {
+pub(crate) enum Item {
     Book(Book),
     Note(Note),
 }

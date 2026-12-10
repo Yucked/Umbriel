@@ -24,6 +24,7 @@ use crate::{
 /// assert_eq!(Field::new("address").with_field("city").to_debug_sql(), "address.city");
 /// ```
 #[derive(Debug, Clone, Default, PartialEq)]
+#[must_use]
 pub struct Field {
     parts: Vec<IdiomPart>,
 }
@@ -750,14 +751,12 @@ impl Field {
 
     /// A path that starts with a graph step over one table: `->table` or `<-table`.
     #[doc(hidden)]
-    #[must_use]
     pub fn graph_step(arrow: Arrow, table: Table) -> Self {
         Self::default().with_graph_step(arrow, table)
     }
 
     /// Returns this path extended by a graph step over one table.
     #[doc(hidden)]
-    #[must_use]
     pub fn with_graph_step(mut self, arrow: Arrow, table: Table) -> Self {
         self.parts.push(IdiomPart::Graph(Graph::tables(
             Some(arrow),
@@ -782,7 +781,6 @@ impl Field {
     }
 
     /// `.*`: every field of the value at this path.
-    #[must_use]
     pub fn all(&self) -> Field {
         self.clone().into_all()
     }
@@ -873,7 +871,6 @@ impl Field {
     }
 
     /// A recursion: `.{depth[+instruction]}[(path)]`. See [`Recurse`].
-    #[must_use]
     pub fn recurse(mut self, recursion: Recurse) -> Self {
         self.parts.push(IdiomPart::Recurse(recursion));
         self

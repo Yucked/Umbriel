@@ -122,6 +122,7 @@ async fn runtime_type_failures() {
 
 /// Every mapped method runs on a string and evaluates like its function form.
 #[tokio::test]
+#[expect(clippy::too_many_lines, reason = "one case per mapped method")]
 async fn methods_run() {
     let (db, _guard) = db().await;
     let s = |text: &'static str| StrandLike::from(text);

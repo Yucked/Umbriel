@@ -6,11 +6,11 @@ use crate::models::*;
 use super::Codegen;
 
 impl Codegen<'_> {
-    pub fn create_db_fields_for_links_and_loaders(&mut self) -> ExtractorResult<()> {
+    pub(crate) fn create_db_fields_for_links_and_loaders(&mut self) -> ExtractorResult<()> {
         let crate_name = get_crate_name();
         let table_derive_attrs = self.table_derive_attributes();
         let field_receiver = self.field_receiver();
-        let db_field_name = field_receiver.db_field_name(&table_derive_attrs.casing()?)?;
+        let db_field_name = field_receiver.db_field_name(table_derive_attrs.casing()?)?;
         let relation_type = field_receiver.to_relation_type(table_derive_attrs);
 
         // Relations are read through graph traversals and never stored on the record.
@@ -38,7 +38,7 @@ impl Codegen<'_> {
                 self.link_self_fields.push(field());
                 self.link_one_and_self_fields.push(field());
                 self.linked_fields.push(field());
-                self.push_link_path(&link_self.to_linkone_attr_type(table_derive_attrs)?)?;
+                self.push_link_path(&link_self.to_linkone_attr_type(table_derive_attrs))?;
             }
             RelationType::LinkMany(target) => {
                 self.link_many_fields.push(field());
@@ -60,7 +60,7 @@ impl Codegen<'_> {
         let field_receiver = self.field_receiver();
         let ident = field_receiver.ident()?;
         let vis = &field_receiver.vis;
-        let db_field_name = field_receiver.db_field_name(&model_attributes.casing()?)?;
+        let db_field_name = field_receiver.db_field_name(model_attributes.casing()?)?;
 
         let name: &syn::Ident = &ident;
         let doc = format!("The path over `{name}`, stored as `{db_field_name}`.");

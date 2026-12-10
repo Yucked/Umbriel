@@ -9,7 +9,7 @@ use syn::Attribute;
 use super::{ExtractorResult, surreal_setting};
 
 /// A struct's casing from its `#[surreal(rename_all = "…")]` attribute.
-pub fn struct_casing(attrs: &[Attribute]) -> ExtractorResult<CaseString> {
+pub(crate) fn struct_casing(attrs: &[Attribute]) -> ExtractorResult<CaseString> {
     match surreal_setting(attrs, "rename_all")? {
         Some(casing) => CaseString::from_str(&casing.value())
             .map_err(|()| syn::Error::new(casing.span(), "unknown `rename_all` casing").into()),
@@ -19,7 +19,7 @@ pub fn struct_casing(attrs: &[Attribute]) -> ExtractorResult<CaseString> {
 
 /// A struct's `#[surreal(rename_all = "…")]`, with the values the SDK's derive accepts.
 #[derive(Debug, Clone, Copy, Default)]
-pub enum CaseString {
+pub(crate) enum CaseString {
     #[default]
     None,
     Camel,
@@ -54,7 +54,7 @@ impl FromStr for CaseString {
 impl CaseString {
     /// The stored name of a field, cased with the same `heck` conversions as the SDK's derive, so
     /// the schema names exactly the keys `SurrealValue` writes.
-    pub fn apply(self, ident: &str) -> String {
+    pub(crate) fn apply(self, ident: &str) -> String {
         match self {
             CaseString::None => ident.to_owned(),
             CaseString::Lower => ident.to_lowercase(),

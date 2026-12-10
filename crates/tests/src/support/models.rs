@@ -7,7 +7,7 @@ pub use std::{
     time::Duration,
 };
 
-use crate::*;
+use crate::{Alien, SpaceShip, Weapon};
 pub use chrono::{DateTime, Utc};
 pub use surrealdb::{Surreal, engine::any::Any};
 pub use umbriel::{
@@ -35,16 +35,18 @@ pub fn definitions_of(definitions: &[Raw], field: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn sorted(fields: Vec<Field>) -> Vec<String> {
+pub fn sorted(fields: &[Field]) -> Vec<String> {
     let mut fields = fields.iter().map(Render::to_debug_sql).collect::<Vec<_>>();
     fields.sort();
     fields
 }
 
+#[must_use]
 pub fn line_string() -> geo::LineString {
     geo::LineString::from(vec![(0.0, 0.0), (1.0, 1.0)])
 }
 
+#[must_use]
 pub fn polygon() -> geo::Polygon {
     geo::Polygon::new(
         geo::LineString::from(vec![(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 0.0)]),
@@ -52,6 +54,7 @@ pub fn polygon() -> geo::Polygon {
     )
 }
 
+#[must_use]
 pub fn alien(key: &str, name: &str) -> Alien {
     Alien {
         id: Alien::id(key),
@@ -70,6 +73,7 @@ pub fn alien(key: &str, name: &str) -> Alien {
     }
 }
 
+#[must_use]
 pub fn space_ship(key: &str, name: &str) -> SpaceShip {
     SpaceShip {
         id: SpaceShip::id(key),
@@ -78,6 +82,7 @@ pub fn space_ship(key: &str, name: &str) -> SpaceShip {
     }
 }
 
+#[must_use]
 pub fn weapon(key: i64, strength: f64) -> Weapon {
     Weapon {
         id: Weapon::id(key),
@@ -106,7 +111,7 @@ pub fn profile(key: &str, nickname: Option<&str>, bio: Option<Nullable<String>>)
         nickname: nickname.map(str::to_owned),
         bio,
         scores: HashSet::from([1, 2]),
-        settings: Default::default(),
+        settings: BTreeMap::default(),
     }
 }
 

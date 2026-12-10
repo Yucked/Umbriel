@@ -47,7 +47,7 @@ fn strict_renders_after_the_name() {
 fn a_changefeed_renders_with_its_expiry() {
     assert_sql(
         &define_database("acme")
-            .changefeed(std::time::Duration::from_secs(86_400))
+            .changefeed(std::time::Duration::from_hours(24))
             .include_original(),
         "DEFINE DATABASE acme CHANGEFEED 1d INCLUDE ORIGINAL;",
     );

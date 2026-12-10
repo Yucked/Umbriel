@@ -7,6 +7,7 @@ use clap::Args;
 /// Delete Unapplied local migration files that have not been applied to the current database instance
 /// cargo run -- prune
 #[derive(Args, Debug, Clone, Default)]
+#[must_use]
 pub struct Prune {
     /// Delete without asking for confirmation
     #[arg(long)]

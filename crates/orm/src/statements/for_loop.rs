@@ -35,6 +35,7 @@ impl ForIterable {
 }
 
 /// A `FOR` statement awaiting its block.
+#[must_use]
 pub struct ForStatementBlock {
     param: Param,
     iterable: Expression,
@@ -53,6 +54,7 @@ impl ForStatementBlock {
 
 /// A `FOR` statement. SurrealQL loops over one parameter.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct ForLoopStatement {
     param: Param,
     iterable: Expression,

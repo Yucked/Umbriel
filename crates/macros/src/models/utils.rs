@@ -1,6 +1,6 @@
-pub use crate::helpers::get_crate_name;
-pub use proc_macro2::TokenStream;
-pub use quote::{ToTokens, quote};
+pub(crate) use crate::helpers::get_crate_name;
+pub(crate) use proc_macro2::TokenStream;
+pub(crate) use quote::{ToTokens, quote};
 
 macro_rules! create_tokenstream_wrapper {
     ($(#[$attr:meta])* => $name:ident) => {

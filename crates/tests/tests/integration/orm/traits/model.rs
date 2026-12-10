@@ -204,8 +204,8 @@ mod record_operations {
     }
 
     async fn weapons(db: &Surreal<Any>) {
-        for strength in 0..100 {
-            weapon(strength, strength as f64)
+        for strength in 0_i32..100 {
+            weapon(i64::from(strength), f64::from(strength))
                 .save(db)
                 .await
                 .expect("saved");
@@ -403,7 +403,7 @@ mod compiles_hand_written_model {
 
     #[derive(Debug, Clone, SurrealValue)]
     #[surreal(crate = "umbriel::types")]
-    pub struct Note {
+    pub(crate) struct Note {
         pub id: RecordId<Note>,
         pub text: String,
     }

@@ -49,6 +49,12 @@ impl Param {
 
     /// Validates a caller-supplied parameter name. This is the single rule for every
     /// caller-named parameter, at runtime and in macro-generated constants.
+    ///
+    /// # Errors
+    ///
+    /// [`ParamNameError::Empty`] for an empty name, [`ParamNameError::InvalidCharacter`] for one
+    /// that is not `[A-Za-z_][A-Za-z0-9_]*`, and [`ParamNameError::Reserved`] for one starting
+    /// with the prefix reserved for generated parameters.
     pub const fn check(name: &str) -> Result<(), ParamNameError> {
         let [first, rest @ ..] = name.as_bytes() else {
             return Err(ParamNameError::Empty);

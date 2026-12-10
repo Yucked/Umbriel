@@ -251,8 +251,8 @@ kind_check!(
     assert_type_is_set,
     assert_value_is_set
 );
-impl<T> IsSet for HashSet<T> {}
-impl<T> IsSet for &HashSet<T> {}
+impl<T, S> IsSet for HashSet<T, S> {}
+impl<T, S> IsSet for &HashSet<T, S> {}
 impl<T> IsSet for BTreeSet<T> {}
 impl<T> IsSet for &BTreeSet<T> {}
 impl IsSet for types::Set {}
@@ -274,8 +274,8 @@ kind_check!(
     assert_type_is_hashset,
     assert_value_is_hashset
 );
-impl<T> IsHashSet for HashSet<T> {}
-impl<T> IsHashSet for &HashSet<T> {}
+impl<T, S> IsHashSet for HashSet<T, S> {}
+impl<T, S> IsHashSet for &HashSet<T, S> {}
 
 kind_check!(
     /// Embedded objects declared with `#[umbriel::model(object)]`.

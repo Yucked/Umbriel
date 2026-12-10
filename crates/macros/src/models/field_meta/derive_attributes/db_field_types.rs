@@ -5,7 +5,7 @@ use crate::models::*;
 use super::MyFieldReceiver;
 
 impl MyFieldReceiver {
-    pub fn field_type_db_token(
+    pub(crate) fn field_type_db_token(
         &self,
         model_attributes: &ModelAttributes,
         // A relate field is an example of where we should not
@@ -16,7 +16,7 @@ impl MyFieldReceiver {
             .map(|x| x.field_type_db_token))
     }
 
-    pub fn field_type_db_original(
+    pub(crate) fn field_type_db_original(
         &self,
         model_attributes: &ModelAttributes,
     ) -> ExtractorResult<Option<FieldTypeDb>> {
@@ -25,7 +25,7 @@ impl MyFieldReceiver {
             .map(|x| FieldTypeDb(x.field_type_db_original)))
     }
 
-    pub fn field_type_db_with_static_assertions(
+    pub(crate) fn field_type_db_with_static_assertions(
         &self,
         model_attributes: &ModelAttributes,
     ) -> ExtractorResult<Option<DbFieldTypeAstMeta>> {
@@ -37,11 +37,11 @@ impl MyFieldReceiver {
         let field_ty = self
             .ty()
             // .remove_non_static_lifetime_and_reference()
-            .replace_self_with_current_struct_concrete_type(model_attributes)?;
+            .replace_self_with_current_struct_concrete_type(model_attributes);
 
         let db_type = match self.field_type_db {
             // On `id`, the type is the record key's; the field itself is always a record id.
-            Some(ref db_type) if self.db_field_name(&model_attributes.casing()?)?.is_id() => {
+            Some(ref db_type) if self.db_field_name(model_attributes.casing()?)?.is_id() => {
                 Some(DbFieldTypeAstMeta::new(
                     db_type.inner().clone(),
                     quote!(#crate_name::validators::assert_type_is_record_id::<#field_ty>();),
@@ -87,10 +87,10 @@ impl MyFieldReceiver {
                     }
                 };
 
-                let assertions_from_db_type = if !relation.is_relate_graph() {
-                    db_type.generate_static_assertion(&field_ty.into_inner())
-                } else {
+                let assertions_from_db_type = if relation.is_relate_graph() {
                     quote! {}
+                } else {
+                    db_type.generate_static_assertion(&field_ty.into_inner())
                 };
 
                 Some(DbFieldTypeAstMeta::new(
@@ -103,7 +103,7 @@ impl MyFieldReceiver {
             }
             None => {
                 let casing = model_attributes.casing()?;
-                let field_name = &self.db_field_name(&casing)?;
+                let field_name = &self.db_field_name(casing)?;
 
                 FieldTypeInference {
                     db_field_name: field_name,
@@ -120,24 +120,24 @@ impl MyFieldReceiver {
 
     /// Whether this is an edge's `in` or `out`. An invalid casing or stored name reads as neither:
     /// the codegen that needs them reports the error, with its span.
-    pub fn is_in_or_out_edge_node_field(&self, model_attributes: &ModelAttributes) -> bool {
+    pub(crate) fn is_in_or_out_edge_node_field(&self, model_attributes: &ModelAttributes) -> bool {
         let data_type = model_attributes.to_data_type();
         data_type.is_edge()
             && model_attributes
                 .casing()
-                .and_then(|casing| self.db_field_name(&casing))
-                .is_ok_and(|name| name.is_in_or_out_edge_node(&data_type))
+                .and_then(|casing| self.db_field_name(casing))
+                .is_ok_and(|name| name.is_in_or_out_edge_node(data_type))
     }
 
     /// Whether this is the record id, whose `ty` is its key's type rather than the field's.
     fn is_record_id_field(&self, model_attributes: &ModelAttributes) -> bool {
         model_attributes
             .casing()
-            .and_then(|casing| self.db_field_name(&casing))
+            .and_then(|casing| self.db_field_name(casing))
             .is_ok_and(|name| name.is_id())
     }
 
-    pub fn to_relation_type(&self, model_attributes: &ModelAttributes) -> RelationType {
+    pub(crate) fn to_relation_type(&self, model_attributes: &ModelAttributes) -> RelationType {
         let field_receiver = self;
 
         match field_receiver {
@@ -189,24 +189,24 @@ impl MyFieldReceiver {
         self.field_type_db.as_ref().map(FieldTypeDb::inner)
     }
 
-    pub fn is_numeric(&self) -> bool {
+    pub(crate) fn is_numeric(&self) -> bool {
         matches!(
             self.explicit_kind(),
             Some(Kind::Int | Kind::Float | Kind::Decimal | Kind::Number)
         ) || self.ty().is_numeric()
     }
 
-    pub fn is_array(&self) -> bool {
+    pub(crate) fn is_array(&self) -> bool {
         matches!(self.explicit_kind(), Some(Kind::Array(..)))
             || self.ty().is_array()
             || self.link_many.is_some()
     }
 
-    pub fn is_set(&self) -> bool {
+    pub(crate) fn is_set(&self) -> bool {
         matches!(self.explicit_kind(), Some(Kind::Set(..))) || self.ty().is_set()
     }
 
-    pub fn ty(&self) -> CustomType {
+    pub(crate) fn ty(&self) -> CustomType {
         CustomType::new(self.ty.clone())
     }
 }

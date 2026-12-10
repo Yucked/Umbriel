@@ -17,7 +17,7 @@ impl From<&Kind> for FieldTypeDbToken {
 /// A field's database type, the tokens building it, and the checks that the field's Rust type
 /// can hold it.
 #[derive(Debug, Clone)]
-pub struct DbFieldTypeAstMeta {
+pub(crate) struct DbFieldTypeAstMeta {
     /// The type as the macro knows it. Record tables only known at runtime (another model's
     /// `table()`) are absent here and present in the tokens.
     pub field_type_db_original: Kind,
@@ -27,7 +27,7 @@ pub struct DbFieldTypeAstMeta {
 
 impl DbFieldTypeAstMeta {
     /// A type whose tokens are exactly `kind`.
-    pub fn new(kind: Kind, static_assertion_token: TokenStream) -> Self {
+    pub(crate) fn new(kind: Kind, static_assertion_token: TokenStream) -> Self {
         Self {
             field_type_db_token: (&kind).into(),
             field_type_db_original: kind,
@@ -38,15 +38,15 @@ impl DbFieldTypeAstMeta {
 
 /// A field type written in `#[orm(ty = "…")]`, parsed with SurrealDB's own parser.
 #[derive(Debug, Clone)]
-pub struct FieldTypeDb(pub Kind);
+pub(crate) struct FieldTypeDb(pub Kind);
 
 impl FieldTypeDb {
-    pub fn inner(&self) -> &Kind {
+    pub(crate) fn inner(&self) -> &Kind {
         &self.0
     }
 
     /// Asserts that `field_type` can hold a value of this type.
-    pub fn generate_static_assertion(&self, field_type: &CustomType) -> TokenStream {
+    pub(crate) fn generate_static_assertion(&self, field_type: &CustomType) -> TokenStream {
         let crate_name = get_crate_name();
         let assertion = match &self.0 {
             Kind::Any => quote!(assert_type_is_any),

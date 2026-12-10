@@ -106,6 +106,7 @@ pub use let_statement as let_;
 
 /// Let statement builder
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct LetStatement {
     parameter: Param,
     kind: Option<Kind>,

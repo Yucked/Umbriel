@@ -13,6 +13,7 @@ pub enum QueryType {
 
 impl QueryType {
     /// The lines joined into a migration file's content.
+    #[must_use]
     pub fn join(lines: &[QueryType]) -> String {
         let mut content = String::new();
         for (index, line) in lines.iter().enumerate() {

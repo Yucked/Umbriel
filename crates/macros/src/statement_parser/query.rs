@@ -34,7 +34,7 @@ pub(crate) enum QueryParser {
 impl QueryParser {
     /// Whether this is a top-level `return`. A `return` inside an `if` or `for` body returns from
     /// that body only, so it doesn't make the chain a block.
-    pub fn is_return_statement(&self) -> bool {
+    pub(crate) fn is_return_statement(&self) -> bool {
         matches!(self, QueryParser::ReturnStatement(_))
     }
 }
@@ -63,7 +63,7 @@ impl Display for TransactionType {
 }
 
 impl TransactionType {
-    pub fn is_transaction(input: &ParseBuffer<'_>) -> TransactionType {
+    pub(crate) fn is_transaction(input: &ParseBuffer<'_>) -> TransactionType {
         let input_str = input
             .to_string()
             .split_whitespace()
@@ -88,15 +88,15 @@ impl TransactionType {
         }
     }
 
-    pub fn is_begin_transaction(input: &ParseBuffer<'_>) -> bool {
+    pub(crate) fn is_begin_transaction(input: &ParseBuffer<'_>) -> bool {
         Self::is_transaction(input) == Self::Begin
     }
 
-    pub fn is_commit_transaction(input: &ParseBuffer<'_>) -> bool {
+    pub(crate) fn is_commit_transaction(input: &ParseBuffer<'_>) -> bool {
         Self::is_transaction(input) == Self::Commit
     }
 
-    pub fn is_cancel_transaction(input: &ParseBuffer<'_>) -> bool {
+    pub(crate) fn is_cancel_transaction(input: &ParseBuffer<'_>) -> bool {
         Self::is_transaction(input) == Self::Cancel
     }
 }
@@ -158,13 +158,13 @@ impl Parse for QueryParser {
                 })
             }
             StatementType::Return => {
-                let _return: Token![return] = input.parse()?;
+                let return_token: Token![return] = input.parse()?;
                 let expr = input.parse::<ReturnExpr>()?;
                 if input.peek(Token![;]) {
                     let _end: Token![;] = input.parse()?;
                 }
                 Ok(QueryParser::ReturnStatement(ReturnStatementParser {
-                    _return,
+                    return_token,
                     expr,
                     // _end,
                     generated_ident: generate_variable_name(),

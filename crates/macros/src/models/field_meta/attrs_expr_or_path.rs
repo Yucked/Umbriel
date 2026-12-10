@@ -6,7 +6,7 @@ use surrealdb_types::Kind;
 use syn::{Expr, Lit, Meta, MetaNameValue};
 
 #[derive(Clone, Debug)]
-pub enum ExprOrPath {
+pub(crate) enum ExprOrPath {
     Expr(Expr),
     Path(syn::Path),
 }
@@ -58,15 +58,15 @@ impl ToTokens for ExprOrPath {
 }
 
 #[derive(Clone, Debug)]
-pub struct AttributeValue(ExprOrPath);
+pub(crate) struct AttributeValue(ExprOrPath);
 #[derive(Clone, Debug)]
-pub struct AttributeAssert(ExprOrPath);
+pub(crate) struct AttributeAssert(ExprOrPath);
 #[derive(Clone, Debug)]
-pub struct AttributeItemAssert(ExprOrPath);
+pub(crate) struct AttributeItemAssert(ExprOrPath);
 #[derive(Clone, Debug)]
-pub struct AttributeAs(ExprOrPath);
+pub(crate) struct AttributeAs(ExprOrPath);
 #[derive(Clone, Debug)]
-pub struct AttributeDefine(ExprOrPath);
+pub(crate) struct AttributeDefine(ExprOrPath);
 
 macro_rules! impl_from_expr_or_path {
     ($ty:ty) => {
@@ -100,7 +100,7 @@ impl_from_expr_or_path!(AttributeDefine);
 
 impl AttributeValue {
     /// Asserts that the `value` expression can hold a value of the field's database type.
-    pub fn get_default_value_static_assertion(&self, db_field_type: &Kind) -> TokenStream {
+    pub(crate) fn get_default_value_static_assertion(&self, db_field_type: &Kind) -> TokenStream {
         let crate_name = get_crate_name();
         let assertion = match db_field_type {
             Kind::Bytes => quote!(assert_value_is_bytes),

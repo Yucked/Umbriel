@@ -10,7 +10,7 @@ thread_local! {
 }
 
 /// Starts the numbering of generated locals over, for a new expansion.
-pub fn reset_variable_names() {
+pub(crate) fn reset_variable_names() {
     NEXT_LOCAL.set(0);
 }
 
@@ -18,7 +18,7 @@ pub fn reset_variable_names() {
 /// it can't collide with a name the caller writes, nor with the locals of another expansion
 /// (nested `chain!`s included, which each have their own hygiene context). The index keeps the
 /// locals of one expansion apart, and the same input always expands to the same names.
-pub fn generate_variable_name() -> Ident {
+pub(crate) fn generate_variable_name() -> Ident {
     let index = NEXT_LOCAL.replace(NEXT_LOCAL.get() + 1);
     Ident::new(&format!("__umbriel_local_{index}"), Span::mixed_site())
 }

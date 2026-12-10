@@ -10,10 +10,10 @@ use umbriel_tests::{support::statements::*, *};
 async fn permissions_decide_what_a_record_user_reads() {
     let (db, guard) = db().await;
     for definition in [
-        define_param(&Param::new("public"))
+        define_param(Param::new("public"))
             .value("Hello")
             .permissions_full(),
-        define_param(&Param::new("secret"))
+        define_param(Param::new("secret"))
             .value("Hidden")
             .permissions_none(),
     ] {
@@ -49,7 +49,7 @@ fn permissions_take_none_full_or_a_condition() {
 
 #[test]
 fn the_last_permission_wins() {
-    let statement = define_param(&Param::new("greeting"))
+    let statement = define_param(Param::new("greeting"))
         .value("Hello")
         .permissions_none()
         .permissions_full();
@@ -62,7 +62,7 @@ fn the_last_permission_wins() {
 #[test]
 fn permissions_follow_the_comment() {
     assert_sql(
-        &define_param(&Param::new("greeting"))
+        &define_param(Param::new("greeting"))
             .value("Hello")
             .comment("shown on sign-in")
             .permissions_none(),

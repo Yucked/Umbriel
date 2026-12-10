@@ -49,7 +49,7 @@ fn every_operation_renders() {
             access("api")
                 .purge_revoked()
                 .purge_expired()
-                .for_(Duration::from_secs(60 * 60).into())
+                .for_(Duration::from_hours(1).into())
                 .to_debug_sql(),
             "ACCESS api PURGE EXPIRED, REVOKED FOR 1h;",
         ),
@@ -79,7 +79,7 @@ async fn a_bearer_grant_lives_until_revoked_and_purged() {
         define_access("api")
             .on_database()
             .bearer_for_user(bearer_access())
-            .duration_for_grant(Duration::from_secs(24 * 60 * 60)),
+            .duration_for_grant(Duration::from_hours(24)),
     )
     .await;
 

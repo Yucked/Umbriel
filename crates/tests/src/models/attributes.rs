@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use umbriel::{
-    CrudType::{self, *},
+    CrudType::{self, Create, Delete, Update, Select},
     Field, Filter, LinkMany, LinkOne, LinkSelf, Model, NONE, Node, Operatable, RecordId, Relate,
     SchemaGetter, Table, cond, model,
     statements::{
@@ -15,6 +15,7 @@ use umbriel::{
     value,
 };
 
+#[must_use]
 pub fn age_permissions() -> Permissions {
     let schema = StudentWithGranularAttributes::schema();
     [
@@ -24,6 +25,7 @@ pub fn age_permissions() -> Permissions {
     .into()
 }
 
+#[must_use]
 pub fn student_permissions() -> Permissions {
     let schema = StudentWithGranularAttributes::schema();
     vec![
@@ -33,18 +35,22 @@ pub fn student_permissions() -> Permissions {
     .into()
 }
 
+#[must_use]
 pub fn default_duration_value() -> Duration {
-    Duration::from_secs(60 * 60 * 24 * 7)
+    Duration::from_hours(168)
 }
 
+#[must_use]
 pub fn get_age_default_value() -> u8 {
     18
 }
 
+#[must_use]
 pub fn get_age_assertion() -> Filter {
     cond(value().is_not(NONE)).and(value().greater_than_or_equal(18))
 }
 
+#[derive(Debug, Clone, Copy)]
 pub enum AgeGroup {
     Child,
     Teen,
@@ -52,6 +58,7 @@ pub enum AgeGroup {
     Senior,
 }
 
+#[must_use]
 pub fn get_age_by_group_default_value(group: AgeGroup) -> u8 {
     match group {
         AgeGroup::Child => 10,
@@ -61,6 +68,7 @@ pub fn get_age_by_group_default_value(group: AgeGroup) -> u8 {
     }
 }
 
+#[must_use]
 pub fn as_fn() -> SelectStatement {
     select(umbriel::All).from(Student::table())
 }
@@ -147,7 +155,7 @@ pub struct StudentWithGranularAttributes {
 
     #[orm(
         ty = "duration",
-        value = Duration::from_secs(60 * 60 * 24 * 7),
+        value = Duration::from_hours(168),
         assert = value().is_not(NONE)
     )]
     pub time_to_kelowna_inline: Duration,
@@ -191,6 +199,7 @@ pub fn define_first_name(field: impl Into<Field>, table: Table) -> DefineFieldSt
         ])
 }
 
+#[must_use]
 pub fn define_last_name() -> DefineFieldStatement {
     let schema = StudentWithDefineAttr::schema();
     define_field(&schema.lastName)
@@ -219,6 +228,7 @@ pub fn define_age(field: impl Into<Field>) -> DefineFieldStatement {
         ])
 }
 
+#[must_use]
 pub fn define_student_with_define_attr() -> DefineTableStatement {
     let schema = Student::schema();
     define_table(StudentWithDefineAttr::table())

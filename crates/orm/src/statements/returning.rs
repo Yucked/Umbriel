@@ -453,23 +453,17 @@ impl SurrealValue for DiffOp {
             return Err(diff_error(&value, "a diff operation is an object"));
         };
         let mut fields = object.into_inner();
-        let op = match fields.remove("op") {
-            Some(Value::String(op)) => op,
-            _ => {
-                return Err(diff_error(
-                    &Value::Object(fields.into()),
-                    "a diff operation has an `op` string",
-                ));
-            }
+        let Some(Value::String(op)) = fields.remove("op") else {
+            return Err(diff_error(
+                &Value::Object(fields.into()),
+                "a diff operation has an `op` string",
+            ));
         };
-        let path = match fields.remove("path") {
-            Some(Value::String(path)) => path,
-            _ => {
-                return Err(diff_error(
-                    &Value::Object(fields.into()),
-                    "a diff operation has a `path` string",
-                ));
-            }
+        let Some(Value::String(path)) = fields.remove("path") else {
+            return Err(diff_error(
+                &Value::Object(fields.into()),
+                "a diff operation has a `path` string",
+            ));
         };
         let value = fields.remove("value");
         match (op.as_str(), value) {
@@ -742,6 +736,7 @@ pub fn explain<O: 'static, C: Cardinality>(
 }
 
 /// An `EXPLAIN` prefix over a `SELECT`; `F` is its output format.
+#[must_use]
 pub struct ExplainStatement<F = PlanText> {
     statement: Fragment,
     analyze: bool,
@@ -770,14 +765,12 @@ impl<F> fmt::Debug for ExplainStatement<F> {
 impl<F: PlanFormat> ExplainStatement<F> {
     /// `ANALYZE`: runs the statement and adds each operator's metrics (rows, batches and elapsed
     /// time) to the plan.
-    #[must_use]
     pub fn analyze(mut self) -> Self {
         self.analyze = true;
         self
     }
 
     /// `FORMAT JSON`: the plan as an object instead of text.
-    #[must_use]
     pub fn json(self) -> ExplainStatement<PlanJson> {
         ExplainStatement {
             statement: self.statement,

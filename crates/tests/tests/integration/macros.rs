@@ -174,7 +174,7 @@ mod definitions {
         assert_eq!(total.get_param().to_debug_sql(), "$total");
     }
 
-    #[allow(dead_code)]
+    #[expect(dead_code, reason = "the fields exist to be picked, not read")]
     #[derive(Pickable, Debug)]
     struct Person<'a, T: 'a, U: 'a> {
         name: String,
@@ -189,7 +189,7 @@ mod definitions {
         #[derive(Debug, PartialEq)]
         PersonName, Person<'a,_,_> as PersonPickable,
         [
-            #[allow(dead_code)]
+            #[expect(dead_code, reason = "the picked field is only compared, never read")]
             name,
         ]
     }

@@ -259,7 +259,7 @@ value_like_from_write_statement!(
 /// that can be converted into `ValueLike` including all
 /// supported surrealdb types like numbers,
 /// dates, field, param, geometry etc, and statements.
-/// It creates Vec<ValueLike>` from a list of values.
+/// It creates a `Vec<ValueLike>` from a list of values.
 ///
 /// # Arguments
 /// * `$( $val:expr ),*` - A list of values that can be converted into `ValueLike`

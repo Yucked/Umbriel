@@ -68,7 +68,7 @@ fn parameter_marker(model: &syn::Generics) -> TokenStream {
 /// The model's impl generics with one more type parameter, for implementations generic over an
 /// operand, and that parameter's name. The name is `__UmbrielOperand`, suffixed with a number
 /// when the model already declares a parameter of that name, so it never clashes.
-fn generics_with_operand(model: &syn::Generics, bound: TokenStream) -> (syn::Generics, syn::Ident) {
+fn generics_with_operand(model: &syn::Generics, bound: &TokenStream) -> (syn::Generics, syn::Ident) {
     let taken = model
         .params
         .iter()
@@ -91,7 +91,7 @@ fn generics_with_operand(model: &syn::Generics, bound: TokenStream) -> (syn::Gen
 }
 
 impl Codegen<'_> {
-    pub fn create_field_setter_impl(&mut self) -> ExtractorResult<()> {
+    pub(crate) fn create_field_setter_impl(&mut self) -> ExtractorResult<()> {
         let field_receiver = self.field_receiver();
 
         match field_receiver.to_relation_type(self.table_derive_attributes()) {
@@ -102,19 +102,20 @@ impl Codegen<'_> {
                 self.field_wrapper_type_custom_implementations
                     .push(self.get_field_value_setter_impl()?);
             }
-        };
+        }
         Ok(())
     }
 
+    #[expect(clippy::too_many_lines, reason = "one impl per setter and operator the field wrapper gets")]
     fn get_field_value_setter_impl(&self) -> ExtractorResult<FieldSetterImplTokens> {
         let crate_name = get_crate_name();
         let field_receiver = self.field_receiver();
         let table_attributes = self.table_derive_attributes();
-        let casing = &table_attributes.casing()?;
+        let casing = table_attributes.casing()?;
         let field_wrapper = field_receiver.field_wrapper_ident(table_attributes)?;
         let field_type = field_receiver
             .ty()
-            .replace_self_with_current_struct_concrete_type(table_attributes)?;
+            .replace_self_with_current_struct_concrete_type(table_attributes);
 
         let model_generics = table_attributes.generics().to_basic_generics_ref();
         let (impl_generics, ty_generics, where_clause) = model_generics.split_for_impl();
@@ -279,7 +280,7 @@ impl Codegen<'_> {
         let (linked, many) = match field_receiver.to_relation_type(model_attributes) {
             RelationType::LinkOne(link_one) => (quote!(#link_one), false),
             RelationType::LinkSelf(link_self) => {
-                let link_one = link_self.to_linkone_attr_type(model_attributes)?;
+                let link_one = link_self.to_linkone_attr_type(model_attributes);
                 (quote!(#link_one), false)
             }
             RelationType::LinkMany(link_many) => (quote!(#link_many), true),
@@ -395,7 +396,7 @@ impl Codegen<'_> {
         let field_wrapper = field_receiver.field_wrapper_ident(model_attributes)?;
         let field_type = field_receiver
             .ty()
-            .replace_self_with_current_struct_concrete_type(model_attributes)?;
+            .replace_self_with_current_struct_concrete_type(model_attributes);
         let model_generics = model_attributes.generics().to_basic_generics_ref();
         let (impl_generics, ty_generics, where_clause) = model_generics.split_for_impl();
         let wrapper = quote!(#field_wrapper #ty_generics);
@@ -411,7 +412,7 @@ impl Codegen<'_> {
         .map(|(op, method, operand_type)| {
             let (with_operand, operand) = generics_with_operand(
                 model_generics,
-                quote!(::std::convert::Into<#crate_name::#operand_type>),
+                &quote!(::std::convert::Into<#crate_name::#operand_type>),
             );
             let (operand_impl_generics, _, _) = with_operand.split_for_impl();
             quote!(

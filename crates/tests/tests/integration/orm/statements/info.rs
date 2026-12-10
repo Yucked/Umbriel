@@ -97,7 +97,7 @@ async fn schema(db: &Surreal<Any>) {
             .then(select(umbriel::All).from(Table::new("log"))),
     )
     .await;
-    run(db, define_param(&Param::new("greeting")).value("Hello")).await;
+    run(db, define_param(Param::new("greeting")).value("Hello")).await;
     let x = Param::new("x");
     run(
         db,
@@ -267,9 +267,9 @@ mod results {
     fn keys_the_types_do_not_name_are_kept() {
         let mut info = Object::new();
         for key in ["events", "fields", "indexes", "lives", "tables"] {
-            info.insert(key.to_owned(), Value::Array(Default::default()));
+            info.insert(key.to_owned(), Value::Array(surrealdb::types::Array::default()));
         }
-        info.insert("graphs".to_owned(), Value::Array(Default::default()));
+        info.insert("graphs".to_owned(), Value::Array(surrealdb::types::Array::default()));
         let table = TableInfo::<Structures>::from_info(Value::Object(info)).expect("decoded");
         assert!(table.other.contains_key("graphs"));
     }
@@ -277,7 +277,7 @@ mod results {
     #[test]
     fn a_missing_key_is_an_error() {
         let mut info = Object::new();
-        info.insert("events".to_owned(), Value::Array(Default::default()));
+        info.insert("events".to_owned(), Value::Array(surrealdb::types::Array::default()));
         assert!(TableInfo::<Structures>::from_info(Value::Object(info)).is_err());
     }
 

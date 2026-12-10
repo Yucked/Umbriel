@@ -137,7 +137,7 @@ mod rendering {
         assert_sql(
             &define_table("reading")
                 .schemafull()
-                .changefeed(std::time::Duration::from_secs(7 * 86_400))
+                .changefeed(std::time::Duration::from_hours(7 * 24))
                 .include_original()
                 .comment("Acme Corp readings"),
             "DEFINE TABLE reading SCHEMAFULL CHANGEFEED 1w INCLUDE ORIGINAL \
@@ -186,7 +186,7 @@ pub struct Sale {
     pub amount: i64,
 }
 
-pub fn totals() -> SelectStatement {
+pub(crate) fn totals() -> SelectStatement {
     select(All)
         .from(Table::new("sale"))
         .where_(Field::new("amount").greater_than_or_equal(10))

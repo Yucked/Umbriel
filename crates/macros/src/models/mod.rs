@@ -7,32 +7,32 @@ pub(crate) mod token_codegen;
 pub(crate) mod utils;
 pub(crate) mod variables;
 
-pub use casing::*;
-pub use field_meta::*;
-pub use keywords::*;
-pub use model::*;
-pub use table_meta::*;
-pub use token_codegen::*;
-pub use utils::*;
-pub use variables::*;
+pub(crate) use casing::*;
+pub(crate) use field_meta::*;
+pub(crate) use keywords::*;
+pub(crate) use model::*;
+pub(crate) use table_meta::*;
+pub(crate) use token_codegen::*;
+pub(crate) use utils::*;
+pub(crate) use variables::*;
 
 /// Parsing errors of the model derives. `darling::Error` converts from `syn::Error` with its span,
 /// accumulates several errors and writes them as compile errors.
-pub type ExtractorResult<T> = darling::Result<T>;
+pub(crate) type ExtractorResult<T> = darling::Result<T>;
 
 #[derive(Debug, Copy, Clone)]
-pub enum DataType {
+pub(crate) enum DataType {
     Node,
     Edge,
     Object,
 }
 
 impl DataType {
-    pub fn is_node_or_edge(&self) -> bool {
+    pub(crate) fn is_node_or_edge(self) -> bool {
         matches!(self, Self::Node | Self::Edge)
     }
 
-    pub fn is_edge(&self) -> bool {
+    pub(crate) fn is_edge(self) -> bool {
         matches!(self, Self::Edge)
     }
 }

@@ -41,7 +41,6 @@ pub struct UseResult {
 ///     .namespace(Namespace::from("test"));
 /// assert_eq!(statement.to_debug_sql(), "USE NS test DB test;");
 /// ```
-#[must_use]
 pub fn use_() -> UseStatement {
     UseStatement::default()
 }
@@ -57,7 +56,6 @@ pub fn use_() -> UseStatement {
 /// // A namespace or database beside it fails to render.
 /// assert!(use_default().database("test").to_query().is_err());
 /// ```
-#[must_use]
 pub fn use_default() -> UseStatement {
     UseStatement {
         default: true,
@@ -67,6 +65,7 @@ pub fn use_default() -> UseStatement {
 
 /// Use statement builder
 #[derive(Debug, Default, Clone)]
+#[must_use]
 pub struct UseStatement {
     namespace: Option<Namespace>,
     database: Option<Database>,

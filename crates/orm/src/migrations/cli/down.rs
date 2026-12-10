@@ -4,6 +4,7 @@ use crate::migrations::{database::db_runner::delete_migration, *};
 
 /// Rollback migrations
 #[derive(Args, Debug, Clone)]
+#[must_use]
 pub struct Down {
     #[command(flatten)]
     strategy: RollbackStrategyStruct,
@@ -44,6 +45,7 @@ impl Down {
     }
 
     /// How far to roll back.
+    #[must_use]
     pub fn rollback_strategy(&self) -> RollbackStrategy {
         RollbackStrategy::from(&self.strategy)
     }

@@ -464,6 +464,7 @@ macro_rules! cond {
 /// Combining filters groups the left-hand side, so `cond(a).or(b).and(c)` renders as
 /// `((a) OR (b)) AND (c)`: conditions apply in the order they are chained.
 #[derive(Debug, Clone, PartialEq)]
+#[must_use]
 pub struct Filter {
     /// Shared, so a filter reused in several conditions or queries is never copied.
     node: Arc<FilterNode>,
@@ -547,7 +548,6 @@ impl Filter {
     /// let filter = filter.parenthesized();
     /// assert_eq!(filter.to_debug_sql(), "((age > 18) OR (title = 'Professor'))");
     /// ```
-    #[must_use]
     pub fn parenthesized(&self) -> Self {
         // An empty filter stays empty: `()` is not a condition.
         if self.is_empty() {

@@ -19,10 +19,11 @@ impl Display for Checksum {
 
 impl Checksum {
     /// The checksum of a file's content.
+    #[must_use]
     pub fn generate_from_content(content: &FileContent) -> Self {
         let digest = Sha256::digest(content.as_bytes());
         let mut hex = String::with_capacity(digest.len() * 2);
-        for byte in digest.iter() {
+        for byte in &digest {
             // invariant: writing to a `String` cannot fail.
             let _ = write!(hex, "{byte:02x}");
         }

@@ -8,7 +8,7 @@ use syn::{
 
 use crate::models::create_tokenstream_wrapper;
 
-pub struct PickedMeta {
+pub(crate) struct PickedMeta {
     attributes: Vec<syn::Attribute>,
     new_struct: Ident,
     old_struct: Ident,

@@ -44,16 +44,16 @@ pub trait WritableModels: Models {}
 #[doc(hidden)]
 #[must_use]
 pub const fn overlapping_members(members: &[TableSpec]) -> Option<(usize, usize)> {
-    let mut first = 0;
-    while first < members.len() {
-        let mut second = first + 1;
-        while second < members.len() {
-            if members[first].overlaps(members[second]) {
+    let (mut first, mut rest) = (0, members);
+    while let Some((member, others)) = rest.split_first() {
+        let (mut second, mut tail) = (first + 1, others);
+        while let Some((other, after)) = tail.split_first() {
+            if member.overlaps(*other) {
                 return Some((first, second));
             }
-            second += 1;
+            (second, tail) = (second + 1, after);
         }
-        first += 1;
+        (first, rest) = (first + 1, others);
     }
     None
 }
@@ -153,6 +153,7 @@ pub fn create_any_only<M: Models>(
 /// without knowing the model in advance: `NONE`, `NULL`, `AFTER` (the default) and `DIFF`. A
 /// projection or `RETURN VALUE` has no record id to tell the models apart, so neither is offered.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct CreateAnyStatement<M, R = ReturnAfter<M>, C = Many> {
     targets: Vec<AnyTarget>,
     data: Option<DataClause>,
@@ -280,6 +281,7 @@ pub fn insert_any<M: WritableModels>(
 /// `DIFF`. `INSERT` has no `ONLY`, so the statement has no cardinality parameter, and its return
 /// methods are written here rather than by `return_methods!`, which builds `Statement<M, R, C>`.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct InsertAnyStatement<M, R = ReturnAfter<M>> {
     /// The records as one array, built once so rendering doesn't copy them.
     records: Value,

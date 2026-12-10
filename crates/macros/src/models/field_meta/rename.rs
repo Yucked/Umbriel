@@ -4,7 +4,7 @@ use syn::{Attribute, Expr, LitStr, Token};
 ///
 /// Stored names come from the same attributes the SDK's `SurrealValue` derive reads, so the
 /// schema and the stored record cannot disagree. Other settings are skipped.
-pub fn surreal_setting(attrs: &[Attribute], setting: &str) -> syn::Result<Option<LitStr>> {
+pub(crate) fn surreal_setting(attrs: &[Attribute], setting: &str) -> syn::Result<Option<LitStr>> {
     let mut value = None;
     for attr in attrs.iter().filter(|attr| attr.path().is_ident("surreal")) {
         attr.parse_nested_meta(|meta| {
@@ -20,12 +20,12 @@ pub fn surreal_setting(attrs: &[Attribute], setting: &str) -> syn::Result<Option
 }
 
 /// The bare flag `flag`, e.g. `flatten`, if an item's `#[surreal(…)]` attributes include it.
-pub fn surreal_flag(attrs: &[Attribute], flag: &str) -> syn::Result<Option<syn::Path>> {
+pub(crate) fn surreal_flag(attrs: &[Attribute], flag: &str) -> syn::Result<Option<syn::Path>> {
     let mut found = None;
     for attr in attrs.iter().filter(|attr| attr.path().is_ident("surreal")) {
         attr.parse_nested_meta(|meta| {
             if meta.path.is_ident(flag) {
-                found = Some(meta.path.clone());
+                found = Some(meta.path);
             } else if meta.input.peek(Token![=]) {
                 meta.value()?.parse::<Expr>()?;
             }

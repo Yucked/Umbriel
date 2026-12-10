@@ -116,7 +116,7 @@ async fn query_binds_parameters_used_outside_their_declarations() {
 mod compiles_query_raw {
     #[test]
     fn compiles() {
-        let _query = umbriel::query_raw!("SELECT name, email FROM user WHERE age > 18");
+        let _ = umbriel::query_raw!("SELECT name, email FROM user WHERE age > 18");
     }
 }
 

@@ -39,7 +39,7 @@ pub(crate) struct CommonIdents {
 }
 
 #[derive(Default, Clone)]
-pub struct Codegen<'a> {
+pub(crate) struct Codegen<'a> {
     /// list of fields names that are actually serialized and not skipped as string.
     /// Usually, this is every field except the many-to-many relation fields which
     /// are not serialized because they are not directly part of the struct.
@@ -48,15 +48,15 @@ pub struct Codegen<'a> {
     /// The stored names `object!` takes: the stored fields without the computed ones, which are
     /// never written.
     pub object_field_names: Vec<TokenStream>,
-    /// The name of the all fields that are linked i.e line_one, line_many, or line_self.
+    /// The name of the all fields that are linked i.e. `link_one`, `link_many` or `link_self`.
     pub linked_fields: Vec<TokenStream>,
-    /// The names of link_one fields
+    /// The names of `link_one` fields
     pub link_one_fields: Vec<TokenStream>,
-    /// The names of link_self fields
+    /// The names of `link_self` fields
     pub link_self_fields: Vec<TokenStream>,
-    /// The names of link_one and link_self fields
+    /// The names of `link_one` and `link_self` fields
     pub link_one_and_self_fields: Vec<TokenStream>,
-    /// The names of link_many fields
+    /// The names of `link_many` fields
     pub link_many_fields: Vec<TokenStream>,
     /// Generated example: pub timeWritten: Field,
     /// key(normalized_field_name)-value(Field) e.g pub out: Field, of field name and Field type
@@ -81,7 +81,7 @@ pub struct Codegen<'a> {
     /// The schema's field idents, for its fieldwise `Clone`.
     pub schema_field_idents: Vec<TokenStream>,
 
-    /// Generated example: pub writtenBooks: AliasName,
+    /// Generated example: `pub writtenBooks: AliasName,`
     /// This is used when you have a relate attribute signaling a graph with e.g node->edge->node
     /// The full thing can look like:
     /// ```text
@@ -92,7 +92,7 @@ pub struct Codegen<'a> {
     /// ```
     pub aliases_struct_fields_types_kv: Vec<TokenStream>,
 
-    /// Generated example: pub writtenBooks: "writtenBooks".into(),
+    /// Generated example: `pub writtenBooks: "writtenBooks".into(),`
     /// This is used to build the actual instance of the struct with aliases
     /// The full thing can look like and the fields should be in normalized form:
     /// i.e writtenBooks => writtenBooks if serde camelizes
@@ -105,7 +105,7 @@ pub struct Codegen<'a> {
 
     /// Field names after taking into consideration
     /// serde serialized renaming or casings
-    /// i.e time_written => timeWritten if serde camelizes
+    /// i.e. `time_written` => `timeWritten` if serde camelizes
     pub serialized_field_names_normalised: Vec<DbFieldName>,
 
     /// Generated example:
@@ -131,7 +131,7 @@ pub struct Codegen<'a> {
 
     /// When a field references another model as Link, we want to generate a method for that
     /// to be able to access the foreign fields
-    /// Generated Example for e.g field with best_student: <Student>
+    /// Generated Example for e.g. field with `best_student: <Student>`
     /// ```text
     /// pub fn best_student(&self, filter: Filter) -> Student {
     ///     Student::__________connect_to_graph_traversal_string(&self.___________graph_traversal_string, filter)

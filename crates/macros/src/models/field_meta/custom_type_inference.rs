@@ -2,12 +2,12 @@ use quote::{ToTokens, quote};
 use surrealdb_types::{Kind, Table};
 use syn::{self, Expr, spanned::Spanned};
 
-use crate::helpers::get_crate_name;
+use crate::helpers::{get_crate_name, option_tokens};
 use crate::models::*;
 
 use super::{field_name_serialized::DbFieldName, *};
 
-pub struct FieldTypeInference<'a> {
+pub(crate) struct FieldTypeInference<'a> {
     pub db_field_name: &'a DbFieldName,
     pub field_ty: &'a CustomType,
     pub relation_type: &'a RelationType,
@@ -17,7 +17,7 @@ pub struct FieldTypeInference<'a> {
 impl<'a> FieldTypeInference<'a> {
     /// The stored type of a field without `ty = "…"`; an error when it cannot be inferred, so a
     /// definition is never emitted without a type.
-    pub fn infer_type(&self) -> ExtractorResult<Option<DbFieldTypeAstMeta>> {
+    pub(crate) fn infer_type(&self) -> ExtractorResult<Option<DbFieldTypeAstMeta>> {
         match self.infer_type_by_priority()? {
             Some(meta) => Ok(Some(meta)),
             None => Err(syn::Error::new(
@@ -28,7 +28,7 @@ impl<'a> FieldTypeInference<'a> {
         }
     }
 
-    pub fn infer_type_by_priority(&self) -> ExtractorResult<Option<DbFieldTypeAstMeta>> {
+    pub(crate) fn infer_type_by_priority(&self) -> ExtractorResult<Option<DbFieldTypeAstMeta>> {
         let relation_type = self.relation_type;
         let model_attrs = self.model_attrs;
         let ty = self.field_ty;
@@ -47,7 +47,7 @@ impl<'a> FieldTypeInference<'a> {
 
         // NOTE: The order of the inference approach is important. Type path should always be first
         let priority1 = || self.based_on_type_path_token_structure(ty, relation_type.clone());
-        let priority2 = || self.based_on_db_field_name(ty, field_name, model_attrs);
+        let priority2 = || Self::based_on_db_field_name(ty, field_name, model_attrs);
         let priority3 = || self.based_on_field_link_type(ty, relation_type);
 
         let db_type = if let Ok(db_ty) = priority1() {
@@ -66,13 +66,14 @@ impl<'a> FieldTypeInference<'a> {
     /// This is done directly by morphologically analysing the field type path tokenstream
     /// using certain heuristics and is cross-referenced with other stuff in case our guess
     /// is wrong. Users can usually specify the exact db type as a field attribute for explicitness
+    #[expect(clippy::too_many_lines, reason = "one branch per Rust type the inference recognises")]
     fn based_on_type_path_token_structure(
         &self,
         field_ty: &CustomType,
         relation_type: RelationType,
     ) -> ExtractorResult<DbFieldTypeAstMeta> {
         let crate_name = get_crate_name();
-        let binding = field_ty.replace_self_with_current_struct_concrete_type(self.model_attrs)?;
+        let binding = field_ty.replace_self_with_current_struct_concrete_type(self.model_attrs);
         let ty = &binding.inner();
         let assert = |assertion: proc_macro2::TokenStream| quote!(#crate_name::validators::#assertion::<#ty>(););
 
@@ -143,10 +144,8 @@ impl<'a> FieldTypeInference<'a> {
             });
             // The length may be a const generic or other constant expression only known when
             // the generated code compiles.
-            let array_length_token = match &array_length {
-                Some(length) => quote!(::std::option::Option::Some((#length) as u64)),
-                None => quote!(::std::option::Option::None),
-            };
+            let array_length_token =
+                option_tokens(array_length.as_ref().map(|length| quote!((#length) as u64)));
 
             let item = field_ty
                 .inner_angle_bracket_type()?
@@ -221,7 +220,7 @@ impl<'a> FieldTypeInference<'a> {
             && !self.db_field_name.is_id()
             && !self
                 .db_field_name
-                .is_in_or_out_edge_node(&self.model_attrs.to_data_type())
+                .is_in_or_out_edge_node(self.model_attrs.to_data_type())
         {
             // `RecordId<T>` knows its table only once the generated code compiles, so its own
             // kind is used: `record<table>`, or `record` for `types::RecordId`.
@@ -233,7 +232,7 @@ impl<'a> FieldTypeInference<'a> {
                 .into(),
                 static_assertion_token: assert(quote!(assert_type_is_record_id)),
             }
-        } else if let Some(foreign_type) = self.refereces_a_nested_object(&relation_type)? {
+        } else if let Some(foreign_type) = Self::references_a_nested_object(&relation_type) {
             // Guess if its a foreign Table type by comparing the type path segment with the foreign
             // rust field type ident
             let current_segment_is_likely_foreign_type =
@@ -258,10 +257,7 @@ impl<'a> FieldTypeInference<'a> {
     }
 
     /// Gets out the foreign/nested object type if the field references a foreign struct
-    fn refereces_a_nested_object(
-        &self,
-        relation_type: &'a RelationType,
-    ) -> ExtractorResult<Option<&'a CustomType>> {
+    fn references_a_nested_object(relation_type: &RelationType) -> Option<&CustomType> {
         // NOTE 1:
         // Links are excluded from this because we are handling them separately in the inference
         // based on link type.
@@ -273,7 +269,7 @@ impl<'a> FieldTypeInference<'a> {
         // NOTE 2:
         // We are mainly interested in getting the foreign struct itself whether or not its a
         // single top-level struct, or one or deep lelve nested struct.
-        let foreign_type = match relation_type {
+        match relation_type {
             RelationType::NestObject(ref_object) => Some(&**ref_object),
             RelationType::NestArray(foreign_array_object) => Some(&**foreign_array_object),
             RelationType::Relate(_)
@@ -283,15 +279,12 @@ impl<'a> FieldTypeInference<'a> {
             | RelationType::LinkSelf(_)
             | RelationType::LinkManyInAndOutEdgeNodesInert(_)
             | RelationType::LinkMany(_) => None,
-        };
-
-        Ok(foreign_type)
+        }
     }
 
     /// based on field metadata such as reserved field names e.g `id`, `in` and `out`
     /// With these metadata, we can usually reliably derive/guess the field type as a whole
     fn based_on_db_field_name(
-        &self,
         field_ty: &CustomType,
         db_field_name: &DbFieldName,
         model_attrs: &ModelAttributes,
@@ -303,13 +296,12 @@ impl<'a> FieldTypeInference<'a> {
         let meta = if db_field_name.is_id() {
             let tables = model_attrs
                 .table()?
-                .map(|table| vec![Table::new(table.to_string())])
-                .unwrap_or_default();
+                .map_or_default(|table| vec![Table::new(table.to_string())]);
             DbFieldTypeAstMeta::new(
                 Kind::Record(tables),
                 quote!(#crate_name::validators::assert_type_is_record_id::<#ty>();),
             )
-        } else if db_field_name.is_in_or_out_edge_node(&model_type) {
+        } else if db_field_name.is_in_or_out_edge_node(model_type) {
             // An edge might be shared by multiple In/Out nodes. So, default to any type of
             // record for edge in and out e.g Student->Plays->Football, Student->Plays->Instrument,
             // Teacher->Plays->Football
@@ -328,7 +320,7 @@ impl<'a> FieldTypeInference<'a> {
     }
 
     /// This is usually shallow and just infers the type as a whole
-    /// based on field attributes such as relation type e.g link_one, link_fieldm link_many etc
+    /// based on field attributes such as relation type e.g. `link_one`, `link_self`, `link_many`
     /// With these metadata, we can usually reliably derive/guess the field type as a whole
     fn based_on_field_link_type(
         &self,
@@ -368,7 +360,7 @@ impl<'a> FieldTypeInference<'a> {
                 let current_struct_type =
                     self.model_attrs
                         .construct_struct_type_without_bounds()
-                        .replace_self_with_current_struct_concrete_type(self.model_attrs)?;
+                        .replace_self_with_current_struct_concrete_type(self.model_attrs);
                 let self_node = self_node.turbo_fishize()?;
 
                 DbFieldTypeAstMeta {

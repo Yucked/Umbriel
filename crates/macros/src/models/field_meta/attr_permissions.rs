@@ -6,12 +6,12 @@ use syn::{Expr, Lit, Meta, MetaNameValue, Path};
 use super::ExprOrPath;
 
 #[derive(Debug, Clone)]
-pub enum Permissions {
+pub(crate) enum Permissions {
     /// permissions = full
     Full,
     /// permissions = none
     None,
-    /// permissions = get_permissions or permissions = get_permissions() or permissions = get_permissions("some_arg")
+    /// `permissions = get_permissions`, `permissions = get_permissions()` or `permissions = get_permissions("some_arg")`
     FnName(ExprOrPath),
 }
 

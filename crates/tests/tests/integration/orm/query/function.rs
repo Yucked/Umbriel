@@ -150,7 +150,7 @@ async fn method_calls_render_and_run() {
             (BytesLike::from(vec![1u8, 2]).len(), "2"),
             (DatetimeLike::from(datetime()).year(), "2021"),
             (
-                DurationLike::from(Duration::from_secs(2 * 86_400)).days(),
+                DurationLike::from(Duration::from_hours(48)).days(),
                 "2"
             ),
             (RecordIdLike::from(User::id("alice")).tb(), "'user'"),
@@ -209,7 +209,7 @@ async fn a_method_on_the_wrong_runtime_type_errors() {
 fn script_typed_result() {
     let script =
         function!((Field::new("score")), "{ return arguments[0] * 2; }").typed::<kinds::Int>();
-    let doubled = NumberLike::from(script.clone()).to_debug_sql();
+    let doubled = NumberLike::from(script).to_debug_sql();
     assert_eq!(doubled, "function(score) { return arguments[0] * 2; }");
     assert_parses(&format!("RETURN {doubled};"));
     let script = function!((Param::new("value")), "{ return arguments[0] * 2; }");

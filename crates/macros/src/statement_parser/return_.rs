@@ -7,15 +7,15 @@ use syn::{
 use super::{helpers::generate_variable_name, if_else::IfElseStatementAst};
 
 #[derive(Debug, Clone)]
-pub struct ReturnStatementParser {
-    pub _return: Token![return],
+pub(crate) struct ReturnStatementParser {
+    pub return_token: Token![return],
     pub expr: ReturnExpr,
     // pub _end: Token![;],
     pub generated_ident: Ident,
 }
 
 #[derive(Debug, Clone)]
-pub enum ReturnExpr {
+pub(crate) enum ReturnExpr {
     Expr(Expr),
     // Ident(Ident),
     IfElse(IfElseStatementAst),
@@ -45,7 +45,7 @@ impl Parse for ReturnExpr {
 
 impl Parse for ReturnStatementParser {
     fn parse(input: ParseStream) -> SynResult<Self> {
-        let _return = input.parse::<Token![return]>()?;
+        let return_token = input.parse::<Token![return]>()?;
         let expr = input.parse::<ReturnExpr>()?;
         if input.peek(Token![;]) {
             let _end = input.parse::<Token![;]>()?;
@@ -53,7 +53,7 @@ impl Parse for ReturnStatementParser {
         let generated_ident = generate_variable_name();
 
         Ok(Self {
-            _return,
+            return_token,
             expr,
             generated_ident,
         })

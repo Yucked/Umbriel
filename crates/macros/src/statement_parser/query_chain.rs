@@ -18,7 +18,7 @@ fn parse(input: proc_macro::TokenStream) -> syn::Result<QueriesChainParser> {
 }
 
 /// `chain!`: the statements as a chain, a block or a transaction, as their form says.
-pub fn chain(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+pub(crate) fn chain(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     match parse(input) {
         Ok(chain) => chain.to_tokenstream().into(),
         Err(err) => err.to_compile_error().into(),
@@ -26,7 +26,7 @@ pub fn chain(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 }
 
 /// `block!`: the statements as a block, which must return an expression.
-pub fn block(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+pub(crate) fn block(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let chain = match parse(input) {
         Ok(chain) => chain,
         Err(err) => return err.to_compile_error().into(),
@@ -41,7 +41,7 @@ pub fn block(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 }
 
 /// `transaction!`: the statements as a transaction, which must begin and end as one.
-pub fn transaction(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+pub(crate) fn transaction(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let chain = match parse(input) {
         Ok(chain) => chain,
         Err(err) => return err.to_compile_error().into(),
@@ -60,7 +60,7 @@ pub fn transaction(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 }
 
 #[derive(Debug, Clone)]
-pub struct QueriesChainParser {
+pub(crate) struct QueriesChainParser {
     pub statements: Vec<QueryParser>,
 }
 
@@ -68,7 +68,7 @@ impl QueriesChainParser {
     /// The statements as a transaction when they hold exactly one `BEGIN` and end with one
     /// `COMMIT` or `CANCEL`, as a block when one of them is a top-level `return`, and as a chain
     /// otherwise.
-    pub fn to_tokenstream(&self) -> TokenStream {
+    pub(crate) fn to_tokenstream(&self) -> TokenStream {
         let GeneratedCode {
             to_render,
             query_chain_var_ident,
@@ -122,16 +122,16 @@ impl QueriesChainParser {
         }
     }
 
-    pub fn is_valid_transaction_statement(&self) -> bool {
+    pub(crate) fn is_valid_transaction_statement(&self) -> bool {
         self.transaction_ending().is_some()
     }
 
-    pub fn is_likely_query_block(&self) -> bool {
+    pub(crate) fn is_likely_query_block(&self) -> bool {
         self.statements.iter().any(QueryParser::is_return_statement)
     }
 }
 
-pub struct GeneratedCode {
+pub(crate) struct GeneratedCode {
     pub to_render: Vec<proc_macro2::TokenStream>,
     pub query_chain_var_ident: Ident,
 }
@@ -142,7 +142,8 @@ struct QueryLine {
 }
 
 impl QueriesChainParser {
-    pub fn generate_code(&self) -> GeneratedCode {
+    #[expect(clippy::too_many_lines, reason = "one arm per statement kind the chain renders")]
+    pub(crate) fn generate_code(&self) -> GeneratedCode {
         let statements = &self.statements;
         let crate_name = get_crate_name();
 
@@ -195,7 +196,11 @@ impl QueriesChainParser {
                 None
             },
             QueryParser::ReturnStatement(r_stmt) => {
-                let ReturnStatementParser { expr, generated_ident, _return, } = r_stmt;
+                let ReturnStatementParser {
+                    expr,
+                    generated_ident,
+                    return_token: _,
+                } = r_stmt;
                 Some(
                     QueryLine {
                         rendered: quote! (

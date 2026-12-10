@@ -13,6 +13,7 @@ impl_permissions!(per_for: DefineTableStatement);
 
 /// A `DEFINE TABLE` statement. Syntax:
 /// <https://surrealdb.com/docs/surrealql/statements/define/table>.
+#[must_use]
 pub struct DefineTableStatement {
     table: Name<Table>,
     options: DefineOptions,
@@ -309,6 +310,7 @@ impl TableKind {
 
 /// The endpoints of a `TYPE RELATION` table: `IN @tables OUT @tables [ENFORCED]`.
 #[derive(Debug, Clone, Default)]
+#[must_use]
 pub struct TableRelation {
     in_: Vec<Table>,
     out: Vec<Table>,
@@ -318,7 +320,6 @@ pub struct TableRelation {
 
 /// Starts the endpoints of a `TYPE RELATION` table, for
 /// [`DefineTableStatement::kind_relation`]. With no endpoints, relations may link any records.
-#[must_use]
 pub fn table_relation() -> TableRelation {
     TableRelation::default()
 }
@@ -338,7 +339,6 @@ impl TableRelation {
 
     /// `ENFORCED`: `RELATE` fails when an endpoint record does not exist, instead of creating
     /// the relation anyway.
-    #[must_use]
     pub fn enforced(mut self) -> Self {
         self.enforced = true;
         self
@@ -349,7 +349,6 @@ impl TableRelation {
     /// fails to render); SurrealDB also rejects it with `DROP`, `SCHEMAFULL`, a changefeed or a
     /// view, turns it on only over an empty table, and turns it off only while the relation holds
     /// no edges.
-    #[must_use]
     pub fn lightweight(mut self) -> Self {
         self.lightweight = true;
         self

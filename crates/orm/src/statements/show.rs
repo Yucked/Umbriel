@@ -91,6 +91,7 @@ impl From<u64> for ChangesSince {
 
 /// A `SHOW CHANGES` statement, for a table or the whole database.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct ShowChangesStatement {
     table: Option<Table>,
     since: ChangesSince,
@@ -99,7 +100,6 @@ pub struct ShowChangesStatement {
 
 impl ShowChangesStatement {
     /// Sets the LIMIT clause for the SHOW CHANGES statement.
-    #[must_use]
     pub fn limit(mut self, limit: u32) -> ShowChangesStatement {
         self.limit = Some(limit);
         self

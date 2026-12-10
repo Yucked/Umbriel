@@ -30,6 +30,7 @@ pub fn return_(return_value: impl Into<ValueLike>) -> ReturnStatement {
 
 /// The `RETURN` statement.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct ReturnStatement {
     return_value: ValueLike,
     fetch: Vec<Field>,

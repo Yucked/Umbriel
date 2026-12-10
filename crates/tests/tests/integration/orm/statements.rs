@@ -123,7 +123,7 @@ mod rendering {
             "DEFINE EVENT OVERWRITE audit ON TABLE user THEN (SELECT * FROM log);",
         );
         assert_sql(
-            &define_param(&Param::new("greeting"))
+            &define_param(Param::new("greeting"))
                 .value("Hello")
                 .overwrite(),
             "DEFINE PARAM OVERWRITE $greeting VALUE 'Hello';",
@@ -179,7 +179,7 @@ mod rendering {
             "DEFINE FIELD IF NOT EXISTS email ON TABLE user;",
         );
         assert_sql(
-            &define_param(&Param::new("greeting"))
+            &define_param(Param::new("greeting"))
                 .value("Hello")
                 .if_not_exists(),
             "DEFINE PARAM IF NOT EXISTS $greeting VALUE 'Hello';",
@@ -240,7 +240,7 @@ mod rendering {
             "DEFINE EVENT audit ON TABLE user THEN (SELECT * FROM log) COMMENT 'audit trail';",
         );
         assert_sql(
-            &define_param(&Param::new("greeting"))
+            &define_param(Param::new("greeting"))
                 .value("Hello")
                 .comment("shown on sign-in"),
             "DEFINE PARAM $greeting VALUE 'Hello' COMMENT 'shown on sign-in';",
@@ -356,10 +356,10 @@ mod execution {
         let field = stored_definition(&db, "INFO FOR TABLE user;", "fields", "email").await;
         assert!(field.contains("TYPE string"), "{field}");
 
-        run(&db, define_param(&Param::new("greeting")).value("Hello")).await;
+        run(&db, define_param(Param::new("greeting")).value("Hello")).await;
         run(
             &db,
-            define_param(&Param::new("greeting"))
+            define_param(Param::new("greeting"))
                 .value("Goodbye")
                 .if_not_exists(),
         )

@@ -63,6 +63,7 @@ pub enum ResourceKind {
 
 impl ResourceKind {
     /// The keyword that follows `DEFINE` and `REMOVE`.
+    #[must_use]
     pub fn keyword(self) -> &'static str {
         match self {
             Self::Bucket => "BUCKET",
@@ -157,6 +158,7 @@ impl ResourceKind {
     }
 
     /// Whether definitions of this kind belong to a table.
+    #[must_use]
     pub fn on_table(self) -> bool {
         matches!(self, Self::Field | Self::Index | Self::Event)
     }
@@ -264,6 +266,11 @@ impl Schema {
     /// options, such as its changefeed, are not definitions inside it and are not inspected.
     /// Nor is the runner's revision table (see [`MigrationRunner`](crate::migrations::MigrationRunner)):
     /// it is the runner's bookkeeping, never a codebase's or a migration's.
+    ///
+    /// # Errors
+    ///
+    /// The failure of running `INFO FOR DB`, and [`MigrationError::UnsupportedSchemaResource`]
+    /// for a definition migrations do not manage.
     pub async fn inspect(db: &impl Executor) -> MigrationResult<Self> {
         let mut info = QueryChain::from(vec![
             Chainable::from(info_for().database().structure()),
@@ -386,6 +393,7 @@ impl Schema {
     }
 
     /// The definition with this key.
+    #[must_use]
     pub fn get(&self, key: &ResourceKey) -> Option<&Definition> {
         self.definitions.get(key)
     }
@@ -406,6 +414,7 @@ impl Schema {
     }
 
     /// Whether the database defines nothing migrations manage.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.definitions.is_empty()
     }

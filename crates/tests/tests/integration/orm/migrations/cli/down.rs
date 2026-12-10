@@ -45,7 +45,7 @@ async fn assert_at(project: &Project, files: usize, applied: usize) {
 async fn assert_kept(project: &Project, kept: &[usize], applied: usize) {
     let files = kept
         .iter()
-        .map(|&position| TWELVE[position - 1])
+        .map(|&position| *TWELVE.get(position - 1).expect("a position from 1 to 12"))
         .collect::<Vec<_>>();
     project.assert_state(&files, first(applied)).await;
     if applied > 0 {

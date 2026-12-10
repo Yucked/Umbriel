@@ -35,6 +35,7 @@ impl<D> Copy for EmbeddedMigrations<D> {}
 
 impl<D> EmbeddedMigrations<D> {
     /// Wraps embedded files listed in file name order.
+    #[must_use]
     pub const fn new(files: &'static [FileMetadataStatic]) -> Self {
         Self {
             files,
@@ -43,6 +44,7 @@ impl<D> EmbeddedMigrations<D> {
     }
 
     /// Embedded files in filename order.
+    #[must_use]
     pub const fn files(&self) -> &'static [FileMetadataStatic] {
         self.files
     }
@@ -61,6 +63,11 @@ pub type EmbeddedMigrationsTwoWay = EmbeddedMigrations<TwoWay>;
 impl EmbeddedMigrationsOneWay {
     /// Applies the pending embedded migrations as far as `update_strategy` says, each in its own
     /// transaction (see [`MigrationRunner`](crate::migrations::MigrationRunner)).
+    ///
+    /// # Errors
+    ///
+    /// As [`to_migrations_one_way`](Self::to_migrations_one_way), and the runner's failure (see
+    /// [`MigrationRunner`](crate::migrations::MigrationRunner)).
     pub async fn run(
         self,
         db: &Surreal<Any>,
@@ -76,6 +83,11 @@ impl EmbeddedMigrationsOneWay {
     }
 
     /// The embedded files as one-way migrations; a two-way file name is an error.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::InvalidMigrationFileNameForMode`] for a two-way file name, and the
+    /// failure of parsing an embedded file's name.
     pub fn to_migrations_one_way(&self) -> MigrationResult<Vec<MigrationFileOneWay>> {
         self.files
             .iter()
@@ -95,6 +107,11 @@ impl EmbeddedMigrationsOneWay {
 impl EmbeddedMigrationsTwoWay {
     /// Applies the pending embedded migrations as far as `update_strategy` says, each in its own
     /// transaction (see [`MigrationRunner`](crate::migrations::MigrationRunner)).
+    ///
+    /// # Errors
+    ///
+    /// As [`to_migrations_two_way`](Self::to_migrations_two_way), and the runner's failure (see
+    /// [`MigrationRunner`](crate::migrations::MigrationRunner)).
     pub async fn run(
         self,
         db: &Surreal<Any>,
@@ -112,6 +129,11 @@ impl EmbeddedMigrationsTwoWay {
 
     /// Pairs each `.up.surql` file with its `.down.surql` counterpart; a file without its
     /// counterpart in either direction is an error.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::InvalidMigrationFileNameForMode`] for a one-way file name, an error for
+    /// a file without its counterpart, and the failure of parsing an embedded file's name.
     pub fn to_migrations_two_way(&self) -> MigrationResult<Vec<MigrationFileTwoWayPair>> {
         let files = self
             .files

@@ -29,6 +29,7 @@ impl Kind {
 ///
 /// Equal, hashed and ordered by timestamp, then basename, then kind.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[must_use]
 pub struct MigrationFilename {
     timestamp: u64,
     basename: Basename,
@@ -60,11 +61,13 @@ fn read(migration_dir: &Path, name: &MigrationFilename) -> MigrationResult<FileC
 
 impl MigrationFilenames {
     /// Every file name.
+    #[must_use]
     pub fn into_vec(self) -> Vec<MigrationFilename> {
         self.0
     }
 
     /// How many file names are one-way, and how many are halves of two-way migrations.
+    #[must_use]
     pub fn count_by_direction(&self) -> (usize, usize) {
         let one_way = self.0.iter().filter(|m| m.kind == Kind::OneWay).count();
         (one_way, self.0.len() - one_way)
@@ -72,6 +75,11 @@ impl MigrationFilenames {
 
     /// The two-way migrations read from `migration_dir`, newest first. Each migration is read
     /// once, whichever of its files is listed: a missing up or down file is an error.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::Io`] when a file cannot be read, and an error for a migration missing
+    /// its up or down file.
     pub fn bidirectional_pair_meta_sorted_desc_checked(
         &self,
         migration_dir: &Path,
@@ -102,6 +110,10 @@ impl MigrationFilenames {
     }
 
     /// The one-way migrations read from `migration_dir`, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::Io`] when a file cannot be read.
     pub fn unidirectional_pair_meta(
         &self,
         migration_dir: &Path,
@@ -124,8 +136,9 @@ impl MigrationFilenames {
 }
 
 /// Name without extension nor timestamp
-/// e.g for 20210912121212_create_users.up.surql, the basename is create_users
+/// e.g for `20210912121212_create_users.up.surql`, the basename is `create_users`
 #[derive(Clone, Hash, Debug, PartialEq, Ord, PartialOrd, Eq)]
+#[must_use]
 pub struct Basename(String);
 
 impl Basename {
@@ -174,26 +187,31 @@ impl MigrationFilename {
     }
 
     /// Whether this is an up file.
+    #[must_use]
     pub fn is_up(&self) -> bool {
         self.kind == Kind::Up
     }
 
     /// Whether this is a down file.
+    #[must_use]
     pub fn is_down(&self) -> bool {
         self.kind == Kind::Down
     }
 
     /// Whether this is a one-way file.
+    #[must_use]
     pub fn is_unidirectional(&self) -> bool {
         self.kind == Kind::OneWay
     }
 
     /// The timestamp the name starts with.
+    #[must_use]
     pub fn timestamp(&self) -> Timestamp {
         self.timestamp.into()
     }
 
     /// The extension for the file's direction: `up.surql`, `down.surql` or `surql`.
+    #[must_use]
     pub fn extension(&self) -> &'static str {
         self.kind.extension()
     }
@@ -254,6 +272,10 @@ impl MigrationFilename {
     }
 
     /// An up file name for `timestamp`.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::InvalidTimestamp`] when `timestamp` does not fit the format.
     pub fn create_up(timestamp: DateTime<Utc>, basename: &Basename) -> MigrationResult<Self> {
         Ok(Self::new(
             Self::format_timestamp(timestamp)?,
@@ -263,6 +285,10 @@ impl MigrationFilename {
     }
 
     /// A down file name for `timestamp`.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::InvalidTimestamp`] when `timestamp` does not fit the format.
     pub fn create_down(timestamp: DateTime<Utc>, basename: &Basename) -> MigrationResult<Self> {
         Ok(Self::new(
             Self::format_timestamp(timestamp)?,
@@ -272,6 +298,10 @@ impl MigrationFilename {
     }
 
     /// A one-way file name for `timestamp`.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::InvalidTimestamp`] when `timestamp` does not fit the format.
     pub fn create_oneway(timestamp: DateTime<Utc>, basename: &Basename) -> MigrationResult<Self> {
         Ok(Self::new(
             Self::format_timestamp(timestamp)?,

@@ -259,6 +259,11 @@ pub trait Render {
     fn render(&self, out: &mut Renderer);
 
     /// Renders the parameterised query and its variables.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::QueryBuilder`](crate::Error::QueryBuilder) with every problem the rendering
+    /// found.
     fn to_query(&self) -> Result<Query> {
         let mut renderer = Renderer::new(Mode::Bind);
         self.render(&mut renderer);

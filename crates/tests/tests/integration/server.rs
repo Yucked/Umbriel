@@ -58,7 +58,7 @@ pub struct ServerWorksAt<In: Node, Out: Node> {
     pub role: String,
 }
 
-pub type PersonWorksAtCompany = ServerWorksAt<ServerPerson, ServerCompany>;
+pub(crate) type PersonWorksAtCompany = ServerWorksAt<ServerPerson, ServerCompany>;
 
 /// A remote transport the SDK supports.
 #[derive(Clone, Copy)]
@@ -133,7 +133,7 @@ async fn people(db: &Surreal<Any>) -> Vec<String> {
 mod scenarios {
     use super::*;
 
-    pub async fn connection(db: &Surreal<Any>) {
+    pub(crate) async fn connection(db: &Surreal<Any>) {
         let mut results = Raw::new("RETURN 1; RETURN session::ns(); RETURN session::db();")
             .run(db)
             .await
@@ -163,7 +163,7 @@ mod scenarios {
         );
     }
 
-    pub async fn definitions(db: &Surreal<Any>) {
+    pub(crate) async fn definitions(db: &Surreal<Any>) {
         define_models(db).await;
 
         let info: Option<BTreeMap<String, Value>> = db
@@ -188,7 +188,7 @@ mod scenarios {
         assert!(wrong_type.is_err(), "a field of the wrong type is rejected");
     }
 
-    pub async fn crud(db: &Surreal<Any>) {
+    pub(crate) async fn crud(db: &Surreal<Any>) {
         define_models(db).await;
         let alice = person("alice", "Alice", 30);
 
@@ -282,7 +282,7 @@ mod scenarios {
         assert_eq!(people(db).await, ["alice", "dave"]);
     }
 
-    pub async fn relations(db: &Surreal<Any>) {
+    pub(crate) async fn relations(db: &Surreal<Any>) {
         define_models(db).await;
         let alice = person("alice", "Alice", 30);
         let acme = ServerCompany {
@@ -324,7 +324,7 @@ mod scenarios {
         assert_eq!(roles, ["Engineer"]);
     }
 
-    pub async fn statement_errors(db: &Surreal<Any>) {
+    pub(crate) async fn statement_errors(db: &Surreal<Any>) {
         let (index, source, _) = statement_error(
             Raw::new("RETURN 1; THROW 'second'; RETURN 3;")
                 .run(db)
@@ -343,7 +343,7 @@ mod scenarios {
         assert_eq!(related, 1);
     }
 
-    pub async fn transactions(db: &Surreal<Any>) {
+    pub(crate) async fn transactions(db: &Surreal<Any>) {
         define_models(db).await;
 
         let failed = Raw::new(
@@ -390,7 +390,7 @@ mod scenarios {
 
     /// `SELECT … VERSION` reads a record as it was at a time, and finds nothing before the record
     /// existed. It needs the main server's versioned store.
-    pub async fn versioned_reads(db: &Surreal<Any>) {
+    pub(crate) async fn versioned_reads(db: &Surreal<Any>) {
         define_models(db).await;
         person("alice", "Alice", 30)
             .create(db)
@@ -432,7 +432,7 @@ mod scenarios {
     /// The added field's name is new on every run: a versioned store keeps the history of a field
     /// that was defined before and then removed with its table, and `INFO … VERSION` lists such a
     /// field again, so a fixed name would be found by later runs and by the other transport.
-    pub async fn versioned_info(db: &Surreal<Any>) {
+    pub(crate) async fn versioned_info(db: &Surreal<Any>) {
         define_models(db).await;
         let suffix: String = read(
             db,
@@ -467,7 +467,7 @@ mod scenarios {
 
     /// `eval::surql` runs a query and returns its result, with bindings, on the main server, which
     /// allows evaluated queries.
-    pub async fn eval_surql_runs(db: &Surreal<Any>) {
+    pub(crate) async fn eval_surql_runs(db: &Surreal<Any>) {
         let sum: Option<i64> = eval::surql!("RETURN 1 + 2")
             .run(db)
             .await
@@ -483,7 +483,7 @@ mod scenarios {
 
     /// K17: a clone signed in as another user keeps its own authentication; the original stays
     /// the root user. The other user is defined on the test's own database, so it goes with it.
-    pub async fn cloned_sessions(db: &Surreal<Any>) {
+    pub(crate) async fn cloned_sessions(db: &Surreal<Any>) {
         define_models(db).await;
         Raw::new("DEFINE USER reader ON DATABASE PASSWORD 'example-password' ROLES VIEWER;")
             .run(db)
@@ -529,7 +529,7 @@ mod scenarios {
     /// ordered by the handles' commits, which the RPC layer reports with its structured kind
     /// (`surrealdb-core` `rpc/error.rs`). The drop shows only that nothing is committed: the
     /// server's release of the open transaction is not observable through the SDK.
-    pub async fn sdk_transactions(db: &Surreal<Any>) {
+    pub(crate) async fn sdk_transactions(db: &Surreal<Any>) {
         define_models(db).await;
 
         let tx = db.clone().begin().await.expect("begins");
@@ -585,7 +585,7 @@ mod scenarios {
     /// #17: the server refuses `begin` over HTTP, where requests share no connection. Recorded
     /// behaviour of SurrealDB 3.3.4: the HTTP endpoint reports the method as not found, not as
     /// not allowed, so the error has no structured kind of its own in Umbriel.
-    pub async fn begin_is_refused(db: &Surreal<Any>) {
+    pub(crate) async fn begin_is_refused(db: &Surreal<Any>) {
         let error = Error::from(db.clone().begin().await.expect_err("HTTP refuses begin"));
         assert!(
             matches!(

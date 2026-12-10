@@ -75,6 +75,7 @@ impl ClauseName {
 
 /// A step in a graph traversal or field path: what to select at this step and how to filter it.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct Clause {
     kind: ClauseType,
     arrow: Option<Arrow>,
@@ -522,6 +523,7 @@ impl Render for Index {
 
 /// Creates WHERE filter for one or more edges
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct AnyEdgeFilter {
     edge_tables: Vec<Table>,
     condition: Option<Filter>,

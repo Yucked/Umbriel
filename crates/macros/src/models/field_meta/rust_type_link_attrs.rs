@@ -1,14 +1,14 @@
 use super::*;
 
 #[derive(Debug, Copy, Clone)]
-pub struct ListSimple;
+pub(crate) struct ListSimple;
 
 // A `CustomType` that means something specific. It derefs to the `CustomType`, whose methods
 // (including `turbo_fishize`) serve every wrapper, so the wrappers add no methods of their own.
 macro_rules! create_custom_type_wrapper {
     ($name:ident) => {
         #[derive(Debug, Clone)]
-        pub struct $name(pub crate::models::CustomType);
+        pub(crate) struct $name(pub crate::models::CustomType);
 
         impl ::darling::FromMeta for $name {
             fn from_meta(item: &::syn::Meta) -> ::darling::Result<Self> {

@@ -39,9 +39,11 @@ pub fn define_param(param_name: impl Into<Param>) -> DefineParamStatementBuilder
 }
 
 /// A DEFINE PARAM statement awaiting its value.
+#[must_use]
 pub struct DefineParamStatementBuilder(Param);
 
 /// Define param statement
+#[must_use]
 pub struct DefineParamStatement {
     name: Param,
     value: ValueLike,

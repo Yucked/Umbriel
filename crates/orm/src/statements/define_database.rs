@@ -42,6 +42,7 @@ pub fn define_database(database: impl Into<Name<Database>>) -> DefineDatabaseSta
 }
 
 /// A statement for defining a database.
+#[must_use]
 pub struct DefineDatabaseStatement {
     database: Name<Database>,
     options: DefineOptions,
@@ -74,7 +75,6 @@ impl DefineDatabaseStatement {
     /// `INCLUDE ORIGINAL`: each recorded update also holds the patch that reverts it, and each
     /// delete the deleted record. Without [`changefeed`](Self::changefeed), the query fails when
     /// it is rendered.
-    #[must_use]
     pub fn include_original(mut self) -> Self {
         self.include_original = true;
         self
@@ -85,7 +85,6 @@ impl DefineDatabaseStatement {
     ///
     /// No `ALTER` changes it. To change it, redefine the database with
     /// [`overwrite`](Self::overwrite).
-    #[must_use]
     pub fn strict(mut self) -> Self {
         self.strict = true;
         self

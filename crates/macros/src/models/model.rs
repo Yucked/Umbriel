@@ -2,14 +2,14 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Expr, Meta, Token, punctuated::Punctuated};
 
-use crate::models::*;
+use crate::{helpers::option_tokens, models::*};
 
 /// Expands `#[umbriel::model(node | edge | view | object, table = "…", value = manual)]`.
 ///
 /// The struct gains the SDK's `SurrealValue` derive (unless `value = manual`) and the hidden
 /// `ModelCodegen` derive, which receives the model kind and table as `#[orm(..)]`.
-pub fn model_attribute(args: TokenStream, item: TokenStream) -> TokenStream {
-    match expand_model_attribute(args, item.clone()) {
+pub(crate) fn model_attribute(args: TokenStream, item: &TokenStream) -> TokenStream {
+    match expand_model_attribute(args, item) {
         Ok(tokens) => tokens,
         Err(error) => {
             let error = error.to_compile_error();
@@ -18,7 +18,7 @@ pub fn model_attribute(args: TokenStream, item: TokenStream) -> TokenStream {
     }
 }
 
-fn expand_model_attribute(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+fn expand_model_attribute(args: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
     let crate_name = get_crate_name();
     let args = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
 
@@ -199,6 +199,7 @@ impl ModelReceiver {
     /// # Errors
     ///
     /// Every spanned error of the model's attributes and fields.
+    #[expect(clippy::too_many_lines, reason = "the expansion assembles every generated item of a model in one place")]
     pub(crate) fn expand(&self) -> ExtractorResult<TokenStream> {
         let crate_name = get_crate_name();
         let model_attributes = ModelAttributes::new(self)?;
@@ -329,6 +330,7 @@ impl ModelReceiver {
             } = &code_gen;
             let aliases_struct_name = &code_gen.common_idents().aliases_struct_name;
             quote!(
+                /// The aliases of the node's relations, named after the relation fields.
                 #[derive(Debug, Clone)]
                 #[allow(non_snake_case)]
                 pub struct #aliases_struct_name {
@@ -336,6 +338,8 @@ impl ModelReceiver {
                 }
 
                 impl #aliases_struct_name {
+                    /// The aliases, each the relation field's stored name.
+                    #[must_use]
                     pub fn new() -> Self {
                         Self {
                            #( #aliases_struct_fields_names_kv) *
@@ -442,10 +446,14 @@ impl ModelReceiver {
             // Link methods are named after the stored field, like the schema's fields.
             #[allow(non_snake_case)]
             impl #impl_generics #schema #ty_generics #where_clause {
+                /// The paths from the query root.
+                #[must_use]
                 pub fn new() -> Self {
                     Self::___________with_path(#crate_name::Field::default())
                 }
 
+                /// The paths below `prefix`.
+                #[must_use]
                 pub fn new_prefixed(prefix: impl ::std::convert::Into<#crate_name::Field>) -> Self {
                     Self::___________with_path(prefix.into())
                 }
@@ -482,6 +490,7 @@ impl ModelReceiver {
     }
 
     /// `Model`, its patch type and the helpers `object!` checks keys with.
+    #[expect(clippy::too_many_lines, reason = "one pass over the model's parts, emitting the record model's impls in order")]
     fn record_model_tokens(&self, code_gen: &Codegen) -> ExtractorResult<TokenStream> {
         let crate_name = get_crate_name();
         let struct_name_ident = &self.ident();
@@ -489,10 +498,7 @@ impl ModelReceiver {
         let struct_marker = self.generics().phantom_marker_type();
         let vis = &self.vis;
         let table = self.record_table()?.as_string();
-        let table_prefix = match self.table_prefix()? {
-            Some(prefix) => quote!(::std::option::Option::Some(#prefix)),
-            None => quote!(::std::option::Option::None),
-        };
+        let table_prefix = option_tokens(self.table_prefix()?);
         let table_definitions = self.get_table_definition_token()?;
         // SurrealDB rejects any field definition on a `LIGHTWEIGHT` table, `id`, `in` and `out`
         // included: it has no record to hold them.
@@ -809,7 +815,7 @@ impl ModelReceiver {
         if let Some(name) = code_gen
             .serialized_field_names_normalised
             .iter()
-            .find(|name| !name.is_id() && !name.is_in_or_out_edge_node(&DataType::Edge))
+            .find(|name| !name.is_id() && !name.is_in_or_out_edge_node(DataType::Edge))
         {
             return Err(syn::Error::new_spanned(
                 &self.ident,
@@ -865,7 +871,7 @@ impl ModelReceiver {
         let has_in_and_out_fields = code_gen
             .serialized_field_names_normalised
             .iter()
-            .filter(|name| name.is_in_or_out_edge_node(&DataType::Edge))
+            .filter(|name| name.is_in_or_out_edge_node(DataType::Edge))
             .count()
             == 2;
         if !has_in_and_out_fields {

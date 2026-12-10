@@ -34,7 +34,6 @@ use super::{
 ///     "INFO FOR INDEX user_email ON TABLE user;"
 /// );
 /// ```
-#[must_use]
 pub fn info_for() -> InfoStatementInit {
     InfoStatementInit
 }
@@ -58,27 +57,25 @@ enum InfoTarget {
 
 /// Information statement initialization builder
 #[derive(Debug, Clone, Copy)]
+#[must_use]
 pub struct InfoStatementInit;
 
 impl InfoStatementInit {
     /// Creates statement for INFO for ROOT.
     /// The top-level ROOT command returns information regarding the namespaces, root users and
     /// root access methods of the SurrealDB system.
-    #[must_use]
     pub fn root(self) -> InfoStatement<RootInfo> {
         InfoStatement::new(InfoTarget::Root)
     }
 
     /// Creates statement for INFO for NAMESPACE.
     /// The NS or NAMESPACE command returns information regarding the users, access methods and databases under a specific Namespace.
-    #[must_use]
     pub fn namespace(self) -> InfoStatement<NamespaceInfo> {
         InfoStatement::new(InfoTarget::Namespace)
     }
 
     /// Creates statement for INFO for DATABASE.
     /// The DB or DATABASE command returns information regarding the users, access methods and tables under a specific Database.
-    #[must_use]
     pub fn database(self) -> InfoStatement<DatabaseInfo> {
         InfoStatement::new(InfoTarget::Database)
     }
@@ -117,6 +114,7 @@ impl InfoStatementInit {
 }
 
 /// An `INFO` statement, which executes to `O`.
+#[must_use]
 pub struct InfoStatement<O> {
     target: InfoTarget,
     structure: bool,

@@ -286,7 +286,7 @@ pub enum MigrationError {
         into the migration directory, or apply the reset's migration with \
         `up --replace-history` once the history is the one the reset read",
         .backup.display(),
-        .staging.as_ref().map(|staging| format!(", and the new files in `{}`", staging.display())).unwrap_or_default()
+        .staging.as_ref().map_or_default(|staging| format!(", and the new files in `{}`", staging.display()))
     )]
     ResetIncomplete {
         /// The directory holding the replaced migration files and the reset's record.

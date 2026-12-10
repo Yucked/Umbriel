@@ -201,6 +201,7 @@ fn delete_migration_with(
 pub struct MigrationRunner {}
 
 /// How a rollback runs.
+#[must_use]
 pub struct RollbackOptions {
     /// How far to roll back.
     pub rollback_strategy: RollbackStrategy,
@@ -244,9 +245,11 @@ pub(crate) struct RollbackEntry {
 /// The migrations a rollback reverses, newest first, planned from one reading of the history.
 pub(crate) struct RollbackPlan {
     reading: HistoryReading,
+    /// The entries the rollback reverses: in lax mode, those before the first without a down
+    /// file.
     entries: Vec<RollbackEntry>,
-    /// In lax mode, the first entry without a down file, where the rollback stops.
-    stop: Option<usize>,
+    /// In lax mode, the first migration without a down file, where the rollback stops.
+    stopped_at: Option<MigrationFilename>,
     /// In lax mode, the checks the files failed, each logged as a warning when planned.
     #[cfg_attr(
         not(feature = "test-support"),
@@ -268,15 +271,10 @@ impl RollbackPlan {
     /// The files of the migrations the rollback reverses, up and down, newest first.
     #[cfg(feature = "cli")]
     pub(crate) fn files(&self) -> Vec<MigrationFilename> {
-        self.reversed()
+        self.entries
             .iter()
             .flat_map(|entry| [entry.name.clone(), entry.name.to_down()])
             .collect()
-    }
-
-    /// The entries the rollback reverses.
-    fn reversed(&self) -> &[RollbackEntry] {
-        &self.entries[..self.stop.unwrap_or(self.entries.len())]
     }
 }
 
@@ -545,11 +543,16 @@ impl MigrationRunner {
                 down,
             });
         }
-        let stop = entries.iter().position(|entry| entry.down.is_none());
+        // The rollback reverses the entries before the first without a down file.
+        let stopped_at = entries
+            .iter()
+            .position(|entry| entry.down.is_none())
+            .and_then(|stop| entries.split_off(stop).into_iter().next())
+            .map(|entry| entry.name);
         Ok(RollbackPlan {
             reading,
             entries,
-            stop,
+            stopped_at,
             warnings,
         })
     }
@@ -563,8 +566,8 @@ impl MigrationRunner {
         mut revision: i64,
         mut reversed: impl FnMut(&MigrationFilename) -> MigrationResult<()>,
     ) -> MigrationResult<()> {
-        let entries = plan.reversed();
-        if entries.is_empty() && plan.stop.is_none() {
+        let entries = &plan.entries;
+        if entries.is_empty() && plan.stopped_at.is_none() {
             log::info!("No migrations to rollback");
             return Ok(());
         }
@@ -586,10 +589,10 @@ impl MigrationRunner {
             reversed(&entry.name)?;
         }
         log::info!("Rolled back {} migration(s)", entries.len());
-        if let Some(stop) = plan.stop {
+        if let Some(at) = &plan.stopped_at {
             return Err(MigrationError::RollbackStopped {
-                at: plan.entries[stop].name.clone(),
-                rolled_back: stop,
+                at: at.clone(),
+                rolled_back: entries.len(),
             });
         }
         Ok(())

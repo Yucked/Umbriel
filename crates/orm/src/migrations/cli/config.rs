@@ -140,6 +140,7 @@ impl DatabaseConnection {
     /// A connection made in code: `db`, already signed in with its namespace and database
     /// selected, and `comparison` for the commands that compare schemas. `url` is the server's
     /// address, as the command line would name it.
+    #[must_use]
     pub fn connected(url: UrlDb, db: Surreal<Any>, comparison: Comparison<Any>) -> Self {
         Self {
             url,

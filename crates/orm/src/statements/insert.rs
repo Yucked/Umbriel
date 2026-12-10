@@ -204,6 +204,7 @@ struct InsertBody {
 /// An INSERT statement. `R` is its return mode, which decides the type
 /// [`Returning::execute`] returns. `INSERT` has no `ONLY`, so it always returns a list.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct InsertStatement<T, R = ReturnAfter<T>, C = Many> {
     body: InsertBody,
     mode: R,

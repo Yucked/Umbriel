@@ -198,6 +198,7 @@ mod definitions {
     }
 
     #[tokio::test]
+    #[expect(clippy::too_many_lines, reason = "one case per kind of definition")]
     async fn every_definition_is_accepted_and_removable() {
         let (db, guard) = db().await;
         // Unique names: a namespace is server-wide, and a fixed name could be another test's or

@@ -1,7 +1,7 @@
 use quote::format_ident;
 
 /// Names of private items in generated schema code, chosen not to collide with model fields.
-pub struct VariablesModelMacro {
+pub(crate) struct VariablesModelMacro {
     /// The schema's path from the query root, e.g. `->writes->book`; every field extends it.
     pub ___________path: syn::Ident,
     /// Builds a schema at the end of a path extended by a clause, joining one model's schema to
@@ -23,7 +23,7 @@ impl Default for VariablesModelMacro {
 }
 
 impl VariablesModelMacro {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             ___________path: format_ident!("___________path"),
             __________connect: format_ident!("__________connect"),

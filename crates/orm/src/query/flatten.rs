@@ -4,6 +4,8 @@ use surrealdb::types::Value;
 
 use crate::{BuildError, BuildErrorKind, Field, NONE, Object, Operator, Setter, ValueLike, render::Checked};
 
+use super::table_of::str_eq;
+
 /// The names a model or object stores on its records: its own fields and those of the objects it
 /// flattens. Emitted by `#[model]`.
 #[doc(hidden)]
@@ -104,21 +106,6 @@ impl StoredFields {
     }
 }
 
-const fn str_eq(a: &str, b: &str) -> bool {
-    let (a, b) = (a.as_bytes(), b.as_bytes());
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut i = 0;
-    while i < a.len() {
-        if a[i] != b[i] {
-            return false;
-        }
-        i += 1;
-    }
-    true
-}
-
 /// How a partial update treats a flattened object. Its fields are the model's own, so there is no
 /// single field to remove or set to `NULL`.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -142,7 +129,7 @@ impl<T: Object> FlatPatch<T> {
         let (mut values, mut error) = match object.into_value() {
             Value::Object(object) => (object.into_inner(), None),
             other => (
-                Default::default(),
+                std::collections::BTreeMap::default(),
                 Some(BuildError::new(
                     BuildErrorKind::InvalidValue,
                     format!(

@@ -184,7 +184,6 @@ pub trait SurrealRead: Model + Send {
 
     /// `SELECT * FROM table` over the default table, decoded as the model;
     /// [`TableOf::select`] reads another member.
-    #[must_use]
     fn select() -> SelectStatement<Self> {
         TableOf::<Self>::default().select()
     }
@@ -196,7 +195,7 @@ pub trait SurrealRead: Model + Send {
         F: ModelField<Self, V>,
         V: SurrealValue,
     {
-        TableOf::<Self>::default().select_value(field)
+        TableOf::<Self>::default().select_value(&field)
     }
 
     /// `SELECT VALUE [a, b, …]` over the default table: per record, the listed fields as a tuple
@@ -576,7 +575,6 @@ impl FieldPlacement {
     }
 
     /// The path of the field `name` here: `name`, or `parent.name` under an embedding field.
-    #[must_use]
     pub fn field(&self, name: &str) -> Field {
         match &self.prefix {
             Some(prefix) => prefix.clone().with_field(name),

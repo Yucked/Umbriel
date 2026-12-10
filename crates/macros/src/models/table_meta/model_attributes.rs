@@ -8,13 +8,13 @@ create_tokenstream_wrapper!(=>ExplicitFullyQualifiedGenericsPath);
 
 /// A model being generated: the parsed struct and which kind of model it is.
 #[derive(Clone, Debug)]
-pub struct ModelAttributes<'a> {
+pub(crate) struct ModelAttributes<'a> {
     receiver: &'a ModelReceiver,
     data_type: DataType,
 }
 
 impl<'a> ModelAttributes<'a> {
-    pub fn new(receiver: &'a ModelReceiver) -> ExtractorResult<Self> {
+    pub(crate) fn new(receiver: &'a ModelReceiver) -> ExtractorResult<Self> {
         // Validated before any field: type inference reads the table and only reports that it
         // could not infer a type, hiding the table's own error.
         receiver.table()?;
@@ -24,11 +24,11 @@ impl<'a> ModelAttributes<'a> {
         })
     }
 
-    pub fn receiver(&self) -> &'a ModelReceiver {
+    pub(crate) fn receiver(&self) -> &'a ModelReceiver {
         self.receiver
     }
 
-    pub fn fields(&self) -> ExtractorResult<Vec<&'a MyFieldReceiver>> {
+    pub(crate) fn fields(&self) -> ExtractorResult<Vec<&'a MyFieldReceiver>> {
         Ok(self
             .receiver
             .data
@@ -38,19 +38,19 @@ impl<'a> ModelAttributes<'a> {
             .fields)
     }
 
-    pub fn ident(&self) -> StructIdent {
+    pub(crate) fn ident(&self) -> StructIdent {
         self.receiver.ident()
     }
 
-    pub fn generics(&self) -> &StructGenerics {
+    pub(crate) fn generics(&self) -> &StructGenerics {
         self.receiver.generics()
     }
 
-    pub fn table(&self) -> ExtractorResult<Option<&TableNameIdent>> {
+    pub(crate) fn table(&self) -> ExtractorResult<Option<&TableNameIdent>> {
         self.receiver.table()
     }
 
-    pub fn explicit_fully_qualified_generics_path(&self) -> ExplicitFullyQualifiedGenericsPath {
+    pub(crate) fn explicit_fully_qualified_generics_path(&self) -> ExplicitFullyQualifiedGenericsPath {
         let (_struct_impl_generics, struct_ty_generics, _struct_where_clause) =
             &self.generics().split_for_impl();
         let explicit_generics = if struct_ty_generics.into_token_stream().is_empty() {
@@ -61,16 +61,16 @@ impl<'a> ModelAttributes<'a> {
         explicit_generics.into()
     }
 
-    pub fn to_data_type(&self) -> DataType {
+    pub(crate) fn to_data_type(&self) -> DataType {
         self.data_type
     }
 
-    pub fn casing(&self) -> ExtractorResult<CaseString> {
+    pub(crate) fn casing(&self) -> ExtractorResult<CaseString> {
         self.receiver.casing()
     }
 
     /// The struct's type with its generic parameters as arguments and no bounds: `Struct<'a, T>`.
-    pub fn construct_struct_type_without_bounds(&self) -> CustomType {
+    pub(crate) fn construct_struct_type_without_bounds(&self) -> CustomType {
         let mut path = Path::from(self.ident());
         let generics = self.generics().to_basic_generics_ref();
 

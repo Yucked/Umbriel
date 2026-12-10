@@ -35,7 +35,7 @@ fn roles_and_durations() {
             .password("example")
             .role(UserRole::Editor)
             .role(UserRole::Viewer)
-            .duration_for_token(Duration::from_secs(5 * 60))
+            .duration_for_token(Duration::from_mins(5))
             .duration_for_session(Expiry::Never)
             .comment("reporting"),
         "DEFINE USER dave ON DATABASE PASSWORD 'example' ROLES EDITOR, VIEWER \
@@ -88,8 +88,8 @@ async fn durations_are_stored() {
         define_user("erin")
             .on_database()
             .password("example-password")
-            .duration_for_token(Duration::from_secs(5 * 60))
-            .duration_for_session(Duration::from_secs(60 * 60)),
+            .duration_for_token(Duration::from_mins(5))
+            .duration_for_session(Duration::from_hours(1)),
     )
     .await;
     let stored = stored_definition(&db, "INFO FOR DB;", "users", "erin").await;

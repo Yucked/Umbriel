@@ -6,6 +6,7 @@ use clap::Args;
 /// (`up --number 2`), or those up to and including one (`up --till
 /// 20240101120000_create_users`), named by its timestamp and name.
 #[derive(Args, Debug, Clone, Default)]
+#[must_use]
 pub struct Up {
     #[command(flatten)]
     pub(crate) fast_forward: FastForwardDelta,
@@ -35,6 +36,7 @@ impl Up {
     }
 
     /// How far to apply pending migrations.
+    #[must_use]
     pub fn update_strategy(&self) -> UpdateStrategy {
         UpdateStrategy::from(&self.fast_forward)
     }

@@ -124,6 +124,7 @@ enum IndexKind {
 }
 
 /// A statement for defining a database Index.
+#[must_use]
 pub struct DefineIndexStatement {
     index_name: Name<TableIndex>,
     table: Name<Table>,
@@ -150,14 +151,12 @@ impl DefineIndexStatement {
     }
 
     /// Makes this a unique index.
-    #[must_use]
     pub fn unique(mut self) -> Self {
         self.kind = IndexKind::Unique;
         self
     }
 
     /// Makes this a full-text index using the given analyzer.
-    #[must_use]
     pub fn fulltext(mut self, fulltext: FullTextAnalyzer) -> Self {
         self.kind = IndexKind::FullText(fulltext);
         self
@@ -165,7 +164,6 @@ impl DefineIndexStatement {
 
     /// Makes this a `COUNT` index: SurrealDB keeps the table's record count, so `count()` over
     /// the table reads it instead of scanning. It has no fields; giving it any fails the query.
-    #[must_use]
     pub fn count(mut self) -> Self {
         self.kind = IndexKind::Count(None);
         self
@@ -180,7 +178,6 @@ impl DefineIndexStatement {
 
     /// Makes this an HNSW vector index over its one field, which `<|k,ef|>` searches, and
     /// `<|k,METRIC|>` searches of its distance, use.
-    #[must_use]
     pub fn hnsw(mut self, options: HnswOptions) -> Self {
         self.kind = IndexKind::Hnsw(options);
         self
@@ -189,7 +186,6 @@ impl DefineIndexStatement {
     /// Makes this a DiskANN vector index over its one field, which `<|k,l|>` searches (`l` the
     /// search list size), and `<|k,METRIC|>` searches of its distance, use. Available on 64-bit,
     /// non-WebAssembly builds of SurrealDB only.
-    #[must_use]
     pub fn diskann(mut self, options: DiskAnnOptions) -> Self {
         self.kind = IndexKind::DiskAnn(options);
         self
@@ -198,7 +194,6 @@ impl DefineIndexStatement {
     /// `CONCURRENTLY`: the statement returns before the index is built, and the build runs in
     /// the background. `INFO FOR INDEX` ([`IndexStatus`](crate::statements::IndexStatus))
     /// reports its progress.
-    #[must_use]
     pub fn concurrently(mut self) -> Self {
         self.concurrently = true;
         self

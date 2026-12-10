@@ -3,7 +3,7 @@
 
 pub use std::{collections::BTreeMap, time::Duration};
 
-use crate::*;
+use crate::{SpaceShip, Organization, TestDb, guest, Endpoint, bounded, read};
 pub use chrono::{DateTime, Utc};
 pub use surrealdb::{
     Surreal,
@@ -34,6 +34,7 @@ pub use umbriel::{
     value,
 };
 
+#[must_use]
 pub fn space_ship(key: &str, name: &str) -> SpaceShip {
     SpaceShip {
         id: SpaceShip::id(key),
@@ -42,6 +43,7 @@ pub fn space_ship(key: &str, name: &str) -> SpaceShip {
     }
 }
 
+#[must_use]
 pub fn organization(key: &str, name: &str, age: u8) -> Organization {
     Organization {
         id: Organization::id(key),

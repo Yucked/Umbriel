@@ -34,6 +34,7 @@ pub fn chain(query: impl Queryable) -> QueryChain {
 ///
 /// A `QueryChain` is created with an initial query, and additional queries can be added to the chain using the `chain` method.
 #[derive(Debug, Clone, PartialEq)]
+#[must_use]
 pub struct QueryChain {
     queries: Vec<Fragment>,
     parenthesized: bool,
@@ -75,7 +76,6 @@ impl QueryChain {
     }
 
     /// Surrounds the query chain with a parenthesis.
-    #[must_use]
     pub fn parenthesized(mut self) -> Self {
         self.parenthesized = true;
         self

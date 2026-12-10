@@ -1,4 +1,7 @@
-use std::{collections::BTreeMap, fmt::Display};
+use std::{
+    collections::BTreeMap,
+    fmt::{Display, Write},
+};
 
 use crate::{
     All, Field, Raw, Render, Table,
@@ -43,6 +46,7 @@ fn history_if_defined<T>(result: crate::Result<T>) -> MigrationResult<Option<T>>
 struct Revision {
     id: RecordId,
     /// How many runner transactions have changed the history.
+    #[expect(clippy::struct_field_names, reason = "the stored field's name")]
     revision: i64,
     /// Who holds the lock, while a prune or rollback deletes files or a reset stages its own.
     lock: Option<String>,
@@ -216,6 +220,7 @@ impl From<Timestamp> for u64 {
 
 impl Timestamp {
     /// The timestamp as a number.
+    #[must_use]
     pub fn into_inner(self) -> u64 {
         self.0
     }
@@ -243,11 +248,13 @@ pub struct MigrationSchema {
 
 impl Migration {
     /// The history record id for a migration file.
+    #[must_use]
     pub fn create_id(filename: &MigrationFilename) -> RecordId {
         RecordId::new(Migration::table(), filename.to_string())
     }
 
     /// A transaction that recreates the history table with only this migration recorded.
+    #[must_use]
     pub fn create_reinitialize_table_raw_tx(
         filename: &MigrationFilename,
         checksum_up: &Checksum,
@@ -269,6 +276,7 @@ impl Migration {
     }
 
     /// The statement recording a migration as applied.
+    #[must_use]
     pub fn create_raw(
         filename: &MigrationFilename,
         checksum_up: &Checksum,
@@ -297,11 +305,13 @@ impl Migration {
         // One-way history has no `checksum_down` field, and a schemafull table rejects
         // undefined fields.
         if let Some(checksum_down) = checksum_down {
-            create.push_str(&format!(
+            // invariant: writing to a `String` cannot fail.
+            let _ = write!(
+                create,
                 ", {} = {}",
                 checksum_down_field.to_debug_sql(),
                 string_sql(&checksum_down.to_string())
-            ));
+            );
         }
         create.push(';');
         Raw::new(create)
@@ -397,11 +407,13 @@ impl Migration {
     }
 
     /// The statement removing a migration from the history.
+    #[must_use]
     pub fn delete_raw(migration_id: &RecordId) -> Raw {
         Raw::new(format!("DELETE {};", migration_id.to_sql()))
     }
 
     /// The history table's fields.
+    #[must_use]
     pub fn schema() -> MigrationSchema {
         MigrationSchema {
             id: "id".into(),
@@ -413,11 +425,13 @@ impl Migration {
     }
 
     /// The history table.
+    #[must_use]
     pub fn table() -> Table {
         Table::new("migration")
     }
 
     /// The table of the history's revision record, which the runner defines and maintains.
+    #[must_use]
     pub fn revision_table() -> Table {
         Table::new("migration_revision")
     }
@@ -433,11 +447,13 @@ impl Migration {
     }
 
     /// The statement clearing the history.
+    #[must_use]
     pub fn delete_all() -> Raw {
         Raw::new(format!("DELETE {};", Self::table().to_debug_sql()))
     }
 
     /// The history table's field definitions; `checksum_down` only for two-way migrations.
+    #[must_use]
     pub fn define_fields(migration_type: MigrationFlag) -> Vec<Raw> {
         let MigrationSchema {
             id,
@@ -469,6 +485,10 @@ impl Migration {
 
     /// The newest applied migration by file name, which is the most recently applied: the
     /// runner applies migrations only in file order.
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the history.
     pub async fn get_latest(db: &Surreal<impl Connection>) -> MigrationResult<Option<Self>> {
         Ok(HistoryReading::read(db)
             .await?
@@ -478,6 +498,10 @@ impl Migration {
     }
 
     /// The applied migration with this file name (up or down), if any.
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the history.
     pub async fn get_by_filename(
         db: &Surreal<impl Connection>,
         filename: &MigrationFilename,
@@ -489,6 +513,10 @@ impl Migration {
     }
 
     /// Every applied migration, the most recent first, in file name order.
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the history.
     pub async fn get_all_desc(db: &Surreal<impl Connection>) -> MigrationResult<Vec<Self>> {
         Ok(HistoryReading::read(db)
             .await?

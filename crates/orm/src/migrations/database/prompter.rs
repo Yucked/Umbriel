@@ -10,10 +10,18 @@ where
     Self: std::fmt::Debug,
 {
     /// Whether to write a migration although the schemas do not differ, e.g. to fill in by hand.
+    ///
+    /// # Errors
+    ///
+    /// The prompt's failure, such as a terminal that cannot be read.
     fn prompt_empty_migrations_trigger(&self) -> MigrationResult<bool>;
 
     /// Whether a single field replaced by another, without `old_name`, is renamed (its values
     /// copied) or deleted: one of the two options.
+    ///
+    /// # Errors
+    ///
+    /// The prompt's failure, such as a terminal that cannot be read.
     fn prompt_single_field_rename_or_delete(
         &self,
         delete_option: SingleFieldChangeType,
@@ -21,6 +29,10 @@ where
     ) -> MigrationResult<SingleFieldChangeType>;
 
     /// Whether to go ahead with `action` on `items`, such as the files a prune deletes.
+    ///
+    /// # Errors
+    ///
+    /// The prompt's failure, such as a terminal that cannot be read.
     fn confirm(&self, action: &str, items: &[String]) -> MigrationResult<bool>;
 }
 
@@ -79,6 +91,10 @@ impl Prompter for RealPrompter {
     }
 
     /// Lists `items` and asks, defaulting to no.
+    #[expect(
+        clippy::print_stdout,
+        reason = "the command-line prompter shows the user what they confirm"
+    )]
     fn confirm(&self, action: &str, items: &[String]) -> MigrationResult<bool> {
         println!("{action}:");
         for item in items {
@@ -103,6 +119,7 @@ pub enum RenameOrDelete {
 /// Answers every question with preset answers, for tests and non-interactive runs. Clones share
 /// the record of what was asked to confirm.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct MockPrompter {
     /// Whether a migration is written when the schemas do not differ.
     pub allow_empty_migrations_gen: bool,

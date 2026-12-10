@@ -60,8 +60,8 @@ mod rendering {
                         )
                         .with_refresh(),
                 )
-                .duration_for_token(Duration::from_secs(15 * 60))
-                .duration_for_session(Duration::from_secs(12 * 60 * 60)),
+                .duration_for_token(Duration::from_mins(15))
+                .duration_for_session(Duration::from_hours(12)),
             "DEFINE ACCESS account ON DATABASE TYPE RECORD \
              SIGNUP (CREATE person SET name = $name, pass = crypto::argon2::generate($pass)) \
              SIGNIN (SELECT * FROM person WHERE name = $name AND crypto::argon2::compare(pass, $pass)) \
@@ -76,7 +76,7 @@ mod rendering {
                         .signin(select(All).from(Table::from("user")))
                         .with_refresh(),
                 )
-                .duration_for_session(Duration::from_secs(60 * 60)),
+                .duration_for_session(Duration::from_hours(1)),
             "DEFINE ACCESS account ON DATABASE TYPE RECORD SIGNIN (SELECT * FROM user) \
              WITH REFRESH DURATION FOR SESSION 1h;",
         );
@@ -115,7 +115,7 @@ mod rendering {
             &define_access("api")
                 .on_root()
                 .bearer_for_user(umbriel::statements::bearer_access())
-                .duration_for_grant(Duration::from_secs(30 * 24 * 60 * 60))
+                .duration_for_grant(Duration::from_hours(30 * 24))
                 .duration_for_session(Expiry::Never),
             "DEFINE ACCESS api ON ROOT TYPE BEARER FOR USER \
              DURATION FOR GRANT 4w2d, FOR SESSION NONE;",
@@ -199,7 +199,7 @@ mod behaviour {
                         .signin(signin_expression())
                         .with_refresh(),
                 )
-                .duration_for_session(Duration::from_secs(60 * 60)),
+                .duration_for_session(Duration::from_hours(1)),
         )
         .await;
         run(
@@ -207,7 +207,7 @@ mod behaviour {
             define_access("api")
                 .on_database()
                 .bearer_for_user(umbriel::statements::bearer_access())
-                .duration_for_grant(Duration::from_secs(60 * 60)),
+                .duration_for_grant(Duration::from_hours(1)),
         )
         .await;
         let account = stored_definition(&db, "INFO FOR DB;", "accesses", "account").await;

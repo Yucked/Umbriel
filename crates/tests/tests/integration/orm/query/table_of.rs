@@ -41,7 +41,7 @@ pub struct Wrote<In: Node, Out: Node> {
     pub out: LinkOne<Out>,
 }
 
-pub type AppWroteLog = Wrote<App, Log>;
+pub(crate) type AppWroteLog = Wrote<App, Log>;
 
 fn october() -> TableOf<Log> {
     Log::table_of("log_2026_10").expect("a member")

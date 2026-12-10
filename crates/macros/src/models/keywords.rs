@@ -1,4 +1,4 @@
-pub const KEYWORDS: [&str; 51] = [
+pub(crate) const KEYWORDS: [&str; 51] = [
     "as", "break", "const", "continue", "crate", "else", "enum", "extern", "false", "fn", "for",
     "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return",
     "Self", "self", "static", "struct", "super", "trait", "true", "type", "unsafe", "use", "where",
@@ -6,10 +6,10 @@ pub const KEYWORDS: [&str; 51] = [
     "override", "priv", "unsized", "virtual", "yield", "try", "union",
 ];
 
-pub struct RustReservedKeyword;
+pub(crate) struct RustReservedKeyword;
 
 impl RustReservedKeyword {
-    pub fn is_keyword(word: impl Into<String>) -> bool {
+    pub(crate) fn is_keyword(word: impl Into<String>) -> bool {
         let word: String = word.into();
         KEYWORDS.contains(&word.as_str())
     }

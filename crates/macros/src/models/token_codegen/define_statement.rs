@@ -7,7 +7,7 @@ use crate::models::*;
 impl Codegen<'_> {
     /// Checks a field's definition settings. The definitions themselves are part of the field's
     /// metadata, which `define_fields` reads.
-    pub fn create_field_definition_checks(&mut self) -> ExtractorResult<()> {
+    pub(crate) fn create_field_definition_checks(&mut self) -> ExtractorResult<()> {
         self.validate_field_attributes()?;
 
         self.static_assertions
@@ -16,7 +16,7 @@ impl Codegen<'_> {
     }
 
     /// Relations are read through graph traversals and never stored, so they have no definition.
-    pub fn skip_field(&self) -> bool {
+    pub(crate) fn skip_field(&self) -> bool {
         self.field_receiver()
             .to_relation_type(self.table_derive_attributes())
             .is_relate_graph()
@@ -27,12 +27,12 @@ impl Codegen<'_> {
         let field_receiver = self.field_receiver();
         let casing = self.table_derive_attributes().casing()?;
         Ok(
-            field_receiver.db_field_name(&casing)?.is_id()
+            field_receiver.db_field_name(casing)?.is_id()
                 && field_receiver.field_type_db.is_none(),
         )
     }
 
-    pub fn field_defintion_db(&self) -> ExtractorResult<Vec<TokenStream>> {
+    pub(crate) fn field_defintion_db(&self) -> ExtractorResult<Vec<TokenStream>> {
         let field_receiver = self.field_receiver();
         let model_attributes = self.table_derive_attributes();
         // A view's records are computed by its `AS SELECT` query, so it defines no fields.
@@ -54,7 +54,7 @@ impl Codegen<'_> {
             ..
         } = VariablesModelMacro::new();
         let casing = model_attributes.casing()?;
-        let db_field_name = field_receiver.db_field_name(&casing)?;
+        let db_field_name = field_receiver.db_field_name(casing)?;
         // Definitions write their values inline; `inline` keeps the builder's errors.
         let raw = |definition: TokenStream| quote!(#crate_name::Raw::inline(&#definition));
 
@@ -147,7 +147,7 @@ impl Codegen<'_> {
                     .on_table(#_____table.clone())
                     #( # define_array_field_item_methods) *
             )));
-        };
+        }
 
         Ok(all_field_defintions)
     }
@@ -254,7 +254,7 @@ impl Codegen<'_> {
         if relate.is_some() && (define.is_some() || clauses) {
             return Err(syn::Error::new_spanned(
                 ident,
-                r#"This is a read-only relation field and does not allow the following attributes:
+                r"This is a read-only relation field and does not allow the following attributes:
     define,
     assert,
     value,
@@ -265,7 +265,7 @@ impl Codegen<'_> {
     flexible,
     comment,
     permissions,
-    item_assert"#,
+    item_assert",
             )
             .into());
         }

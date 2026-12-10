@@ -101,6 +101,7 @@ impl_executor!(Transaction);
     not(feature = "test-support"),
     expect(unreachable_pub, reason = "re-exported by `test_support` under `test-support`")
 )]
+#[must_use]
 pub fn classify(source: surrealdb::Error, statement: Option<StatementContext>) -> Error {
     if let Some(AlreadyExistsError::Record { id }) = source.already_exists_details() {
         let id = id.clone();
@@ -430,8 +431,8 @@ pub fn select_failure(
     let mut not_executed = None;
     let mut primary = None;
     let mut position = 0;
-    while position < errors.len() {
-        match errors[position].1.query_details() {
+    while let Some((index, error)) = errors.get(position) {
+        match error.query_details() {
             Some(QueryError::NotExecuted) => {
                 not_executed = not_executed.or(Some(position));
                 position += 1;
@@ -440,13 +441,15 @@ pub fn select_failure(
                 // Classify the whole run of consecutive cancelled statements at once: it is
                 // intentional only when the statement after it ran and succeeded.
                 let mut last = position;
+                let mut last_index = *index;
                 while let Some((next, error)) = errors.get(last + 1)
-                    && *next == errors[last].0 + 1
+                    && *next == last_index + 1
                     && is_cancelled(error)
                 {
                     last += 1;
+                    last_index = *next;
                 }
-                let after = errors[last].0 + 1;
+                let after = last_index + 1;
                 let succeeded_after = after < statement_count
                     && errors.get(last + 1).is_none_or(|(next, _)| *next != after);
                 if !succeeded_after {
@@ -465,9 +468,10 @@ pub fn select_failure(
     let primary = primary.or_else(|| {
         // The last error of the run of consecutive failed statements starting there.
         let first = not_executed?;
-        let run = errors[first..]
-            .windows(2)
-            .take_while(|pair| pair[1].0 == pair[0].0 + 1)
+        let run = errors
+            .get(first..)?
+            .array_windows()
+            .take_while(|[(earlier, _), (later, _)]| *later == earlier + 1)
             .count();
         Some(first + run)
     })?;

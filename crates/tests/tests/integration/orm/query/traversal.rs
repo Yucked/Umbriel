@@ -26,7 +26,7 @@ pub struct Knows<In: Node, Out: Node> {
     pub out: LinkOne<Out>,
 }
 
-pub type PersonKnowsPerson = Knows<Person, Person>;
+pub(crate) type PersonKnowsPerson = Knows<Person, Person>;
 
 /// Alice knows Bob, Bob knows Carol and Dan.
 async fn acquaintances() -> (Surreal<Any>, TestDb) {

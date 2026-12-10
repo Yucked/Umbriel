@@ -11,7 +11,7 @@ impl Codegen<'_> {
     /// model's, and the model's patch assigns each of its fields. The object must be a
     /// `#[model(object)]`, whose stored names are known statically; maps and other shapes are
     /// rejected because they are not `Object`s.
-    pub fn create_flattened_field(&mut self, flatten: &syn::Path) -> ExtractorResult<()> {
+    pub(crate) fn create_flattened_field(&mut self, flatten: &syn::Path) -> ExtractorResult<()> {
         let crate_name = get_crate_name();
         let model_attributes = self.table_derive_attributes();
         let field_receiver = self.field_receiver();
@@ -64,7 +64,7 @@ impl Codegen<'_> {
         // known when the model is compiled anyway.
         if !field_receiver
             .ty()
-            .get_generics_from_current_struct(model_attributes)?
+            .get_generics_from_current_struct(model_attributes)
             .params()
             .is_empty()
         {
@@ -77,14 +77,16 @@ impl Codegen<'_> {
         }
         let ty = field_receiver
             .ty()
-            .replace_self_with_current_struct_concrete_type(model_attributes)?;
+            .replace_self_with_current_struct_concrete_type(model_attributes);
 
         self.static_assertions
             .push(quote!(#crate_name::validators::assert_impl_one!(#ty: #crate_name::Object);));
 
         // The object's schema starts at this model's path: its fields are this model's.
-        self.schema_struct_fields_types_kv
-            .push(quote!(pub #ident: <#ty as #crate_name::SchemaGetter>::Schema,));
+        self.schema_struct_fields_types_kv.push(quote!(
+            #[doc = "The paths to the flattened object's fields."]
+            pub #ident: <#ty as #crate_name::SchemaGetter>::Schema,
+        ));
         self.schema_struct_fields_names_kv.push(
             quote!(#ident: <#ty as #crate_name::SchemaGetter>::schema_prefixed(#___________path.clone()),),
         );
@@ -97,13 +99,16 @@ impl Codegen<'_> {
 
         // As visible as the flattened field, so the patch and merge never widen it (UMB-015).
         let vis = &field_receiver.vis;
-        self.patch_fields
-            .push(quote!(#vis #ident: #crate_name::FlatPatch<#ty>));
+        self.patch_fields.push(quote!(
+            #[doc = "The update of the flattened object's fields."]
+            #vis #ident: #crate_name::FlatPatch<#ty>
+        ));
         self.patch_defaults
             .push(quote!(#ident: #crate_name::FlatPatch::Keep));
         self.patch_setters
             .push(quote!(setters.extend(self.#ident.into_setters());));
         self.merge_fields.push(quote!(
+            #[doc = "The merge into the flattened object's fields."]
             #vis #ident: #crate_name::FlatMerge<#ty, <#ty as #crate_name::Object>::Merge>
         ));
         self.merge_defaults

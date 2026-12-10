@@ -19,6 +19,7 @@ pub struct FunctionArgument {
 
 /// A function definition statement, from [`DefineFunctionInit::body`].
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct DefineFunctionStatement {
     signature: DefineFunctionInit,
     body: Block,

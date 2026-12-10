@@ -31,6 +31,7 @@ const CREDENTIALS: [&str; 4] = [
 /// The reason names a known credential parameter, and never repeats a value or an unknown
 /// parameter, which could itself be a secret.
 #[doc(hidden)]
+#[must_use]
 pub fn credential_in_backend(backend: &str) -> Option<String> {
     if backend.contains('#') {
         return Some("a URL fragment".to_owned());

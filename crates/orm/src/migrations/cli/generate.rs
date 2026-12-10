@@ -18,6 +18,7 @@ pub struct Generate {
 
 impl Generate {
     /// Generates a migration named `name`, applying it afterwards when `run`.
+    #[must_use]
     pub fn new(name: Basename, run: bool) -> Self {
         Self { name, run }
     }
@@ -63,14 +64,12 @@ impl Generate {
 
         if self.run {
             log::info!("Running generated migrations");
-            self.up().run_locked(cli, &directory).await?;
+            Up::new(UpdateStrategy::Latest)
+                .run_locked(cli, &directory)
+                .await?;
         }
 
         log::info!("Migration generation done.");
         Ok(())
-    }
-
-    fn up(&self) -> Up {
-        Up::new(UpdateStrategy::Latest)
     }
 }

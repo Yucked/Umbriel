@@ -64,6 +64,7 @@ impl Migrator {
     /// A command line over a connection made in code, for running commands without parsing
     /// arguments: no subcommand yet ([`set_cmd`](Self::set_cmd) sets one), migrations in `dir`,
     /// checked in `mode`, and no logging.
+    #[must_use]
     pub fn connected(connection: DatabaseConnection, dir: PathBuf, mode: Mode) -> Self {
         Self {
             subcmd: None,
@@ -75,11 +76,13 @@ impl Migrator {
     }
 
     /// How closely migration files are checked against the history.
+    #[must_use]
     pub fn mode(&self) -> Mode {
         self.mode
     }
 
     /// How many `-v` were given: 0 logs errors only.
+    #[must_use]
     pub fn verbosity(&self) -> u8 {
         self.verbose
     }

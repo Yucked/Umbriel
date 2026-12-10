@@ -72,13 +72,13 @@ impl Render for Middleware {
 /// # let _ = config;
 /// ```
 #[derive(Debug, Clone, Default)]
+#[must_use]
 pub struct ApiConfig {
     middleware: Vec<Middleware>,
     permissions: Option<PermissionValue>,
 }
 
 /// An empty [`ApiConfig`].
-#[must_use]
 pub fn api_config() -> ApiConfig {
     ApiConfig::default()
 }
@@ -105,25 +105,21 @@ impl ApiConfig {
     }
 
     /// `MIDDLEWARE api::req::body(@strategy)`: parses the request body into `$request.body`.
-    #[must_use]
     pub fn req_body(self, strategy: BodyStrategy) -> Self {
         self.middleware("api::req::body", [strategy.value()])
     }
 
     /// `MIDDLEWARE api::req::max_body(@bytes)`: refuses a request body larger than `bytes`.
-    #[must_use]
     pub fn req_max_body(self, bytes: u32) -> Self {
         self.middleware("api::req::max_body", [ValueLike::value(i64::from(bytes))])
     }
 
     /// `MIDDLEWARE api::res::body(@strategy)`: writes the response body in this format.
-    #[must_use]
     pub fn res_body(self, strategy: BodyStrategy) -> Self {
         self.middleware("api::res::body", [strategy.value()])
     }
 
     /// `MIDDLEWARE api::res::status(@status)`: sets the response status.
-    #[must_use]
     pub fn res_status(self, status: u16) -> Self {
         self.middleware("api::res::status", [ValueLike::value(i64::from(status))])
     }
@@ -213,6 +209,7 @@ pub fn api_action(
 
 /// An action of [`define_api`] or [`alter_api`](super::alter_api()). See [`api_action`].
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct ApiAction {
     pub(crate) methods: Vec<ApiMethod>,
     config: ApiConfig,
@@ -282,6 +279,7 @@ pub fn define_api(path: impl Into<String>) -> DefineApiStatement {
 }
 
 /// A `DEFINE API` statement.
+#[must_use]
 pub struct DefineApiStatement {
     path: String,
     options: DefineOptions,

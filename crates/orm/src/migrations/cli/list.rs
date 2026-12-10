@@ -12,6 +12,7 @@ pub struct List {
 
 impl List {
     /// Lists the migrations with `status`.
+    #[must_use]
     pub fn new(status: Status) -> Self {
         Self { status }
     }

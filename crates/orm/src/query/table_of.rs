@@ -75,32 +75,22 @@ impl TableSpec {
     }
 }
 
-const fn str_eq(a: &str, b: &str) -> bool {
-    let (a, b) = (a.as_bytes(), b.as_bytes());
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut index = 0;
-    while index < a.len() {
-        if a[index] != b[index] {
-            return false;
-        }
-        index += 1;
-    }
-    true
+/// `a == b`, which a `const fn` cannot write.
+pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
+    a.len() == b.len() && starts_with(a, b)
 }
 
+/// `text.starts_with(prefix)`, which a `const fn` cannot call.
 const fn starts_with(text: &str, prefix: &str) -> bool {
-    let (text, prefix) = (text.as_bytes(), prefix.as_bytes());
-    if text.len() < prefix.len() {
-        return false;
-    }
-    let mut index = 0;
-    while index < prefix.len() {
-        if text[index] != prefix[index] {
+    let (mut text, mut prefix) = (text.as_bytes(), prefix.as_bytes());
+    while let Some((expected, prefix_rest)) = prefix.split_first() {
+        let Some((actual, text_rest)) = text.split_first() else {
+            return false;
+        };
+        if *actual != *expected {
             return false;
         }
-        index += 1;
+        (text, prefix) = (text_rest, prefix_rest);
     }
     true
 }
@@ -218,19 +208,18 @@ impl<T: Model> TableOf<T> {
     }
 
     /// `SELECT * FROM table`: every record of this table, decoded as `T`.
-    #[must_use]
     pub fn select(&self) -> SelectStatement<T> {
         select(All).from(self.table.clone()).decode()
     }
 
     /// `SELECT VALUE field FROM table`: one value per record, of the field's own type `V`. The
     /// field must be one of `T`'s generated schema fields.
-    pub fn select_value<F, V>(&self, field: F) -> SelectStatement<V>
+    pub fn select_value<F, V>(&self, field: &F) -> SelectStatement<V>
     where
         F: ModelField<T, V>,
         V: SurrealValue,
     {
-        select_value((*field).clone())
+        select_value((**field).clone())
             .from(self.table.clone())
             .decode()
     }

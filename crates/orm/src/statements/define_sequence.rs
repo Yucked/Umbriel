@@ -35,6 +35,7 @@ pub fn define_sequence(name: impl Into<Name<Ident>>) -> DefineSequenceStatement 
 }
 
 /// A `DEFINE SEQUENCE` statement.
+#[must_use]
 pub struct DefineSequenceStatement {
     name: Name<Ident>,
     options: DefineOptions,

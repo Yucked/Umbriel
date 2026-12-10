@@ -197,6 +197,7 @@ macro_rules! relate_clauses {
 /// A RELATE statement. `R` is its return mode and `C` whether it is written with `ONLY`; both
 /// decide the type [`Returning::execute`] returns.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct RelateStatement<T, R = ReturnAfter<T>, C = Many> {
     body: RelateBody,
     mode: R,
@@ -231,6 +232,7 @@ impl<T: Edge, R: ReturnMode, C: Cardinality> Statement for RelateStatement<T, R,
 /// A `RELATE OR UPDATE` statement, from [`RelateStatement::or_update`]. It also offers
 /// `RETURN BEFORE`, the edge as it was when an existing one is updated.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct RelateOrUpdateStatement<T, R = ReturnAfter<T>, C = Many> {
     body: RelateBody,
     mode: R,

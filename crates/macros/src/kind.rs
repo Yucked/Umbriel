@@ -4,6 +4,8 @@
 
 use proc_macro2::TokenStream;
 use quote::quote;
+
+use crate::helpers::option_tokens;
 use surrealdb_types::{GeometryKind, Kind, KindLiteral};
 
 /// Tokens constructing `kind` through `<crate_name>::types`, so renamed dependencies resolve.
@@ -21,10 +23,7 @@ pub(crate) fn kind_tokens(kind: &Kind, crate_name: &TokenStream) -> TokenStream 
         let kind = kind_tokens(kind, crate_name);
         quote!(::std::boxed::Box::new(#kind))
     };
-    let length = |length: &Option<u64>| match length {
-        Some(length) => quote!(::std::option::Option::Some(#length)),
-        None => quote!(::std::option::Option::None),
-    };
+    let length = |length: &Option<u64>| option_tokens(length.as_ref());
 
     match kind {
         Kind::Any => quote!(#types::Kind::Any),
@@ -76,20 +75,8 @@ pub(crate) fn kind_tokens(kind: &Kind, crate_name: &TokenStream) -> TokenStream 
             quote!(#types::Kind::Array(#item, #max))
         }
         Kind::Function(arguments, returns) => {
-            let arguments = match arguments {
-                Some(arguments) => {
-                    let arguments = kinds(arguments);
-                    quote!(::std::option::Option::Some(#arguments))
-                }
-                None => quote!(::std::option::Option::None),
-            };
-            let returns = match returns {
-                Some(returns) => {
-                    let returns = boxed(returns);
-                    quote!(::std::option::Option::Some(#returns))
-                }
-                None => quote!(::std::option::Option::None),
-            };
+            let arguments = option_tokens(arguments.as_deref().map(kinds));
+            let returns = option_tokens(returns.as_deref().map(boxed));
             quote!(#types::Kind::Function(#arguments, #returns))
         }
         Kind::Literal(literal) => {

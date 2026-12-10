@@ -1038,7 +1038,7 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
     ///
     /// # Arguments
     ///
-    /// * `value` - The value to compared with the current query. Could be Geometry, `Field` or `Param.
+    /// * `value` - The value to compared with the current query. Could be a geometry, a `Field` or a `Param`.
     ///
     /// # Example
     ///
@@ -1072,7 +1072,7 @@ pub trait Operatable: Sized + Render + Clone + Into<ValueLike> {
     ///
     /// # Arguments
     ///
-    /// * `value` - The value to compared with the current query. Could be Geometry, `Field` or `Param.
+    /// * `value` - The value to compared with the current query. Could be a geometry, a `Field` or a `Param`.
     ///
     /// # Example
     ///

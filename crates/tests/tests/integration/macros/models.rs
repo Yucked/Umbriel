@@ -34,7 +34,7 @@ mod definitions {
         pub out: LinkOne<Out>,
     }
 
-    pub type AnyRelation = AnyRelationEdge<Alien, Planet<u64>>;
+    pub(crate) type AnyRelation = AnyRelationEdge<Alien, Planet<u64>>;
 
     #[model(edge, table = "enforced_relation")]
     #[orm(
@@ -51,7 +51,7 @@ mod definitions {
         pub out: LinkOne<Out>,
     }
 
-    pub type EnforcedRelation = EnforcedRelationEdge<Alien, Planet<u64>>;
+    pub(crate) type EnforcedRelation = EnforcedRelationEdge<Alien, Planet<u64>>;
 
     #[model(edge, table = "light_relation")]
     #[orm(relation(from = "alien", to = "planet"), lightweight, relax_table)]
@@ -64,7 +64,7 @@ mod definitions {
         pub out: LinkOne<Out>,
     }
 
-    pub type LightRelation = LightRelationEdge<Alien, Planet<u64>>;
+    pub(crate) type LightRelation = LightRelationEdge<Alien, Planet<u64>>;
 
     #[test]
     fn stored_types_are_inferred_from_rust_types() {
@@ -311,7 +311,7 @@ DEFINE FIELD data ON TABLE planet TYPE int;"
     fn item_assertions_define_the_array_elements() {
         let table = StudentWithGranularAttributes::table();
         let items = define_field(Field::new("semesterCourses").all())
-            .on_table(table.clone())
+            .on_table(table)
             .assert(value().is_not(NONE));
         assert_eq!(
             definitions_of(&StudentWithGranularAttributes::define_fields(), "semesterCourses"),
@@ -701,18 +701,18 @@ mod schema {
         assert_eq!(WeaponOld::table(), Weapon::table());
 
         assert_eq!(
-            sorted(Alien::get_linked_fields()),
+            sorted(&Alien::get_linked_fields()),
             ["ally", "spaceShips", "weapon"]
         );
-        assert_eq!(sorted(Alien::get_link_one_fields()), ["weapon"]);
-        assert_eq!(sorted(Alien::get_link_self_fields()), ["ally"]);
+        assert_eq!(sorted(&Alien::get_link_one_fields()), ["weapon"]);
+        assert_eq!(sorted(&Alien::get_link_self_fields()), ["ally"]);
         assert_eq!(
-            sorted(Alien::get_link_one_and_self_fields()),
+            sorted(&Alien::get_link_one_and_self_fields()),
             ["ally", "weapon"]
         );
-        assert_eq!(sorted(Alien::get_link_many_fields()), ["spaceShips"]);
+        assert_eq!(sorted(&Alien::get_link_many_fields()), ["spaceShips"]);
 
-        let serializable = sorted(Alien::get_serializable_fields());
+        let serializable = sorted(&Alien::get_serializable_fields());
         assert!(serializable.contains(&"lifeExpectancy".to_owned()));
         assert!(!serializable.contains(&"planetsToVisit".to_owned()));
     }
@@ -827,7 +827,7 @@ mod compiles_declarations {
     }
 
     // Shares `UserProfile`'s name in snake case.
-    #[allow(non_camel_case_types)]
+    #[expect(non_camel_case_types, reason = "the snake-case twin of `UserProfile`")]
     #[model(node, table = "user_profile")]
     pub struct User_Profile {
         pub id: RecordId<Self>,
@@ -836,7 +836,7 @@ mod compiles_declarations {
 
     // Fields and edges whose names differ only in case convention.
     #[model(node, table = "task")]
-    #[allow(non_snake_case)]
+    #[expect(non_snake_case, reason = "field names in another case convention")]
     pub struct Task {
         pub id: RecordId<Self>,
         pub page_views: i64,
@@ -866,8 +866,8 @@ mod compiles_declarations {
         pub out: LinkOne<Out>,
     }
 
-    pub type TaskAssignedToTeam = AssignedTo<Task, Team>;
-    pub type TaskAssignedToCamelTeam = AssignedToCamel<Task, Team>;
+    pub(crate) type TaskAssignedToTeam = AssignedTo<Task, Team>;
+    pub(crate) type TaskAssignedToCamelTeam = AssignedToCamel<Task, Team>;
 
     #[model(node, table = "team")]
     pub struct Team {
@@ -942,7 +942,7 @@ mod compiles_views_and_unions {
         pub name: String,
     }
 
-    pub fn sales() -> SelectStatement {
+    pub(crate) fn sales() -> SelectStatement {
         select(All).from(Table::new("sale"))
     }
 
@@ -957,7 +957,7 @@ mod compiles_views_and_unions {
     // A union holding a view decodes reads.
     #[derive(Models)]
     #[models(read_only)]
-    pub enum Reports {
+    pub(crate) enum Reports {
         Sale(Sale),
         Copy(SaleCopy),
     }
@@ -973,7 +973,7 @@ mod compiles_views_and_unions {
 
     // A union of writable models, a node and an edge, is inserted as before.
     #[derive(Models)]
-    pub enum Records {
+    pub(crate) enum Records {
         Customer(Customer),
         Bought(Bought<Customer, Sale>),
     }

@@ -20,8 +20,8 @@ fn square() -> geo::Polygon {
 #[tokio::test]
 async fn results() {
     let (db, _guard) = db().await;
-    let london = geo::Point::new(-0.118092, 51.509865);
-    let paris = geo::Point::new(2.352222, 48.856614);
+    let london = geo::Point::new(-0.118_092, 51.509_865);
+    let paris = geo::Point::new(2.352_222, 48.856_614);
     for function in [
         geo_fn::area(square()),
         geo_fn::bearing(london, paris),
@@ -68,8 +68,8 @@ async fn runtime_type_failures() {
 #[tokio::test]
 async fn methods_run() {
     let (db, _guard) = db().await;
-    let london = geo::Point::new(-0.118092, 51.509865);
-    let paris = geo::Point::new(2.352222, 48.856614);
+    let london = geo::Point::new(-0.118_092, 51.509_865);
+    let paris = geo::Point::new(2.352_222, 48.856_614);
     let g = || GeometryLike::from(square());
     let p = || GeometryLike::from(london);
     same_all!(

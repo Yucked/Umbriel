@@ -16,7 +16,7 @@ create_ident_wrapper!(FieldIdentOriginal);
 /// `old_name = "…"`: the field's previous stored name, kept as written. A stored name need not
 /// be a Rust identifier (`first-name`), so it is never made one (UMB-031).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct OldFieldName(String);
+pub(crate) struct OldFieldName(String);
 
 impl darling::FromMeta for OldFieldName {
     fn from_string(value: &str) -> darling::Result<Self> {
@@ -37,7 +37,7 @@ impl std::fmt::Display for OldFieldName {
 
 #[derive(Clone, Debug, FromField)]
 #[darling(attributes(orm), forward_attrs(surreal))]
-pub struct MyFieldReceiver {
+pub(crate) struct MyFieldReceiver {
     /// Get the ident of the field. For fields in tuple or newtype structs or
     /// enum bodies, this can be `None`.
     pub ident: Option<Ident>,
@@ -131,13 +131,13 @@ pub struct MyFieldReceiver {
 
 impl MyFieldReceiver {
     /// Whether the field is `COMPUTED`: read only, so it has no patch, merge or setter.
-    pub fn is_computed(&self) -> bool {
+    pub(crate) fn is_computed(&self) -> bool {
         self.computed.is_some()
     }
 
     /// Whether an attribute asks for something of the field's `DEFINE FIELD`, which a
     /// `LIGHTWEIGHT` edge cannot have.
-    pub fn defines_field(&self) -> bool {
+    pub(crate) fn defines_field(&self) -> bool {
         self.field_type_db.is_some()
             || self.assert.is_some()
             || self.define.is_some()

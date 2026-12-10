@@ -17,27 +17,27 @@ fn ui() {
 
 /// Checks the standalone consumer crate `fixtures/<fixture>`. A fixture is a separate crate
 /// because `trybuild` cases always see this crate's own dependencies.
-fn check_fixture(fixture: &str) {
+fn check_fixture(fixture: &str) -> std::io::Result<()> {
     let root = env!("CARGO_MANIFEST_DIR");
     let status = Command::new(env!("CARGO"))
         .args(["check", "--offline", "--quiet", "--manifest-path"])
         .arg(format!("{root}/fixtures/{fixture}/Cargo.toml"))
         .arg("--target-dir")
         .arg(format!("{root}/../../target/fixtures"))
-        .status()
-        .expect("failed to run cargo");
+        .status()?;
     assert!(status.success(), "{fixture} fixture failed to compile");
+    Ok(())
 }
 
 /// A consumer that depends on `umbriel` under another name must still expand.
 #[test]
-fn renamed_dependency() {
-    check_fixture("renamed-dependency");
+fn renamed_dependency() -> std::io::Result<()> {
+    check_fixture("renamed-dependency")
 }
 
 /// A consumer with `umbriel` as its only dependency connects, runs statements and model methods,
 /// and uses an SDK transaction, all through Umbriel's re-exports (#29, K01).
 #[test]
-fn one_dependency() {
-    check_fixture("one-dependency");
+fn one_dependency() -> std::io::Result<()> {
+    check_fixture("one-dependency")
 }

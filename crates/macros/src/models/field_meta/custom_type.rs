@@ -36,31 +36,31 @@ fn std_type_name(path: &syn::Path) -> Option<String> {
 }
 
 #[derive(Debug, Clone)]
-pub struct CustomTypeNoSelf(CustomType);
+pub(crate) struct CustomTypeNoSelf(CustomType);
 
 impl CustomTypeNoSelf {
-    pub fn new(ty: Type) -> Self {
+    pub(crate) fn new(ty: Type) -> Self {
         Self(CustomType(ty))
     }
 
-    pub fn into_inner(self) -> CustomType {
+    pub(crate) fn into_inner(self) -> CustomType {
         self.0
     }
 
-    pub fn inner(&self) -> &CustomType {
+    pub(crate) fn inner(&self) -> &CustomType {
         &self.0
     }
 }
 
 impl ToTokens for CustomTypeNoSelf {
     fn to_tokens(&self, tokens: &mut proc_macro2::TokenStream) {
-        self.0.to_tokens(tokens)
+        self.0.to_tokens(tokens);
     }
 }
 
 // takes type as path and stringified also e.g User<'a, T, u32> or "User<'a, T, u32>"
 #[derive(Debug, Clone)]
-pub struct CustomType(Type);
+pub(crate) struct CustomType(Type);
 
 create_custom_type_wrapper!(CustomTypeInnerAngleBracket);
 
@@ -111,29 +111,29 @@ impl From<Type> for CustomType {
 
 impl ToTokens for CustomType {
     fn to_tokens(&self, tokens: &mut proc_macro2::TokenStream) {
-        self.0.to_tokens(tokens)
+        self.0.to_tokens(tokens);
     }
 }
 
 #[derive(Debug, Clone)]
-pub struct CustomTypeTurboFished(Type);
+pub(crate) struct CustomTypeTurboFished(Type);
 
 impl ToTokens for CustomTypeTurboFished {
     fn to_tokens(&self, tokens: &mut proc_macro2::TokenStream) {
-        self.0.to_tokens(tokens)
+        self.0.to_tokens(tokens);
     }
 }
 
 impl CustomType {
-    pub fn new(ty: Type) -> Self {
+    pub(crate) fn new(ty: Type) -> Self {
         Self(ty)
     }
 
-    pub fn inner(&self) -> &Type {
+    pub(crate) fn inner(&self) -> &Type {
         &self.0
     }
 
-    pub fn type_ident(&self) -> ExtractorResult<Ident> {
+    pub(crate) fn type_ident(&self) -> ExtractorResult<Ident> {
         match self.inner() {
             Type::Path(type_path) => {
                 let last_segment = type_path
@@ -151,7 +151,7 @@ impl CustomType {
 
     // e.g Option<User> or ::std::option::Option<User> to User
     // Option<&'a str> to &'a str
-    pub fn inner_angle_bracket_type(&self) -> ExtractorResult<Option<CustomTypeInnerAngleBracket>> {
+    pub(crate) fn inner_angle_bracket_type(&self) -> ExtractorResult<Option<CustomTypeInnerAngleBracket>> {
         match self.inner() {
             Type::Path(type_path) => {
                 let last_segment = type_path
@@ -184,7 +184,7 @@ impl CustomType {
     }
 
     // e.g from User<T> to User::<T>
-    pub fn turbo_fishize(&self) -> ExtractorResult<CustomTypeTurboFished> {
+    pub(crate) fn turbo_fishize(&self) -> ExtractorResult<CustomTypeTurboFished> {
         match self.inner() {
             Type::Path(type_path) => {
                 let mut path = type_path.path.clone();
@@ -220,7 +220,7 @@ impl CustomType {
         }
     }
 
-    pub fn type_name(&self) -> ExtractorResult<Ident> {
+    pub(crate) fn type_name(&self) -> ExtractorResult<Ident> {
         match self.inner() {
             Type::Path(type_path) => {
                 let last_segment = type_path
@@ -245,63 +245,42 @@ impl CustomType {
     // e.g
     // #[orm(link_one = User<'a, T, u32>)]
     // student: LinkOne<User<'a, T, u32>
-    pub fn get_generics_from_current_struct(
+    pub(crate) fn get_generics_from_current_struct(
         &self,
         model_attributes: &ModelAttributes,
-    ) -> ExtractorResult<CustomGenerics> {
-        let custom_type = self.replace_self_with_current_struct_concrete_type(model_attributes)?;
-        Ok(
-            GenericTypeExtractor::sync_field_type_to_current_struct_generics(
-                model_attributes,
-                custom_type.inner(),
-            ),
+    ) -> CustomGenerics {
+        let custom_type = self.replace_self_with_current_struct_concrete_type(model_attributes);
+        GenericTypeExtractor::sync_field_type_to_current_struct_generics(
+            model_attributes,
+            custom_type.inner(),
         )
     }
 
-    pub fn replace_self_with_current_struct_concrete_type(
+    pub(crate) fn replace_self_with_current_struct_concrete_type(
         &self,
         model_attributes: &ModelAttributes,
-    ) -> ExtractorResult<CustomTypeNoSelf> {
+    ) -> CustomTypeNoSelf {
         let mut replacer = ReplaceSelfVisitor {
             struct_ident: model_attributes.ident().into_inner(),
             generics: model_attributes.generics().to_angle_bracketed(),
         };
-        Ok(replacer.replace_self(self))
+        replacer.replace_self(self)
     }
 
-    pub fn is_numeric(&self) -> bool {
-        let ty = &self.inner();
-        match ty {
-            syn::Type::Path(p) => {
-                let path = &p.path;
-                path.leading_colon.is_none() && path.segments.len() == 1 && {
-                    let ident = &path.segments[0].ident.to_string();
-                    [
-                        "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64",
-                        "i128", "isize", "f32", "f64",
-                    ]
-                    .iter()
-                    .any(|&x| x == ident)
-                }
-            }
-            _ => false,
-        }
+    pub(crate) fn is_numeric(&self) -> bool {
+        self.raw_type_is_integer() || self.raw_type_is_float()
     }
 
-    pub fn raw_type_is_float(&self) -> bool {
+    pub(crate) fn raw_type_is_float(&self) -> bool {
         match self.inner() {
             syn::Type::Path(p) => {
-                let path = &p.path;
-                path.leading_colon.is_none() && path.segments.len() == 1 && {
-                    let ident = &path.segments[0].ident.to_string();
-                    ["f32", "f64"].iter().any(|&x| x == ident)
-                }
+                std_type_name(&p.path).is_some_and(|name| ["f32", "f64"].contains(&name.as_str()))
             }
             _ => false,
         }
     }
 
-    pub fn raw_type_is_integer(&self) -> bool {
+    pub(crate) fn raw_type_is_integer(&self) -> bool {
         const INTEGERS: [&str; 12] = [
             "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize",
         ];
@@ -313,7 +292,7 @@ impl CustomType {
         }
     }
 
-    pub fn raw_type_is_string(&self) -> bool {
+    pub(crate) fn raw_type_is_string(&self) -> bool {
         let is_string = |path: &syn::Path| {
             std_type_name(path).is_some_and(|name| ["String", "str"].contains(&name.as_str()))
         };
@@ -324,7 +303,7 @@ impl CustomType {
         }
     }
 
-    pub fn raw_type_is_bool(&self) -> bool {
+    pub(crate) fn raw_type_is_bool(&self) -> bool {
         match self.inner() {
             syn::Type::Path(p) => std_type_name(&p.path).is_some_and(|name| name == "bool"),
             _ => false,
@@ -354,57 +333,57 @@ impl CustomType {
         ) && is_named(&segment.ident)
     }
 
-    pub fn is_set(&self) -> bool {
+    pub(crate) fn is_set(&self) -> bool {
         self.is_generic_named(|ident| {
             let name = ident.to_string().to_lowercase();
             name == "hashset" || name == "btreeset"
         })
     }
 
-    pub fn is_vec(&self) -> bool {
+    pub(crate) fn is_vec(&self) -> bool {
         self.is_generic_named(|ident| ident == "Vec")
     }
 
-    pub fn is_array_const(&self) -> bool {
+    pub(crate) fn is_array_const(&self) -> bool {
         let ty = &self.inner();
         matches!(ty, Type::Array(_type_array))
     }
 
-    pub fn is_array(&self) -> bool {
+    pub(crate) fn is_array(&self) -> bool {
         self.is_array_const() || self.is_vec()
     }
 
-    pub fn raw_type_is_optional(&self) -> bool {
+    pub(crate) fn raw_type_is_optional(&self) -> bool {
         self.is_generic_named(|ident| *ident == RustType::Option.to_string())
     }
 
-    pub fn raw_type_is_set(&self) -> bool {
+    pub(crate) fn raw_type_is_set(&self) -> bool {
         self.is_generic_named(|ident| {
             *ident == RustType::HashSet.to_string() || *ident == RustType::BTreeSet.to_string()
         })
     }
 
-    pub fn raw_type_is_object(&self) -> bool {
+    pub(crate) fn raw_type_is_object(&self) -> bool {
         self.is_generic_named(|ident| {
             *ident == RustType::HashMap.to_string() || *ident == RustType::BTreeMap.to_string()
         })
     }
 
-    pub fn raw_type_is_datetime(&self) -> bool {
+    pub(crate) fn raw_type_is_datetime(&self) -> bool {
         self.last_segment().is_some_and(|segment| {
             segment.ident.to_string().to_lowercase()
                 == RustType::DateTime.to_string().to_lowercase()
         })
     }
 
-    pub fn raw_type_is_duration(&self) -> bool {
+    pub(crate) fn raw_type_is_duration(&self) -> bool {
         self.last_segment()
             .is_some_and(|segment| segment.ident == "Duration")
     }
 
     /// The last path segment's name when it has no generic arguments, e.g. `Uuid` for
     /// `types::Uuid`; `None` for other types, so `std::ops::Range<i64>` is not `Range`.
-    pub fn plain_type_ident(&self) -> Option<String> {
+    pub(crate) fn plain_type_ident(&self) -> Option<String> {
         let last_segment = self.last_segment()?;
         last_segment
             .arguments
@@ -413,7 +392,7 @@ impl CustomType {
     }
 
     /// The geometry kinds a geometry type holds; empty for `Geometry`, which holds any.
-    pub fn raw_type_geometry_kind(&self) -> Option<Vec<GeometryKind>> {
+    pub(crate) fn raw_type_geometry_kind(&self) -> Option<Vec<GeometryKind>> {
         let kind = match self
             .last_segment()?
             .ident
@@ -451,16 +430,16 @@ impl CustomType {
         Some(item_ty.clone().into())
     }
 
-    pub fn get_set_inner_type(&self) -> Option<CustomType> {
+    pub(crate) fn get_set_inner_type(&self) -> Option<CustomType> {
         self.get_type_inner_type(&[RustType::HashSet, RustType::BTreeSet])
     }
 
-    pub fn get_array_inner_type(&self) -> Option<CustomType> {
+    pub(crate) fn get_array_inner_type(&self) -> Option<CustomType> {
         self.get_vec_inner_type()
             .or_else(|| self.get_array_const_inner_type())
     }
 
-    pub fn get_array_const_length(&self) -> Option<Expr> {
+    pub(crate) fn get_array_const_length(&self) -> Option<Expr> {
         let ty = &self.inner();
         match ty {
             syn::Type::Array(array) => Some(array.len.clone()),
@@ -468,11 +447,11 @@ impl CustomType {
         }
     }
 
-    pub fn get_vec_inner_type(&self) -> Option<CustomType> {
+    pub(crate) fn get_vec_inner_type(&self) -> Option<CustomType> {
         self.get_type_inner_type(&[RustType::Vec])
     }
 
-    pub fn get_array_const_inner_type(&self) -> Option<CustomType> {
+    pub(crate) fn get_array_const_inner_type(&self) -> Option<CustomType> {
         let ty = &self.inner();
         match ty {
             syn::Type::Array(array) => Some(array.elem.deref().clone().into()),

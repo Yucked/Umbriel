@@ -9,6 +9,11 @@
     clippy::panic,
     reason = "test helpers outside `#[test]` functions: a failed check fails the calling test"
 )]
+#![expect(
+    clippy::assert_is_empty,
+    reason = "its `assert_eq!(x, [] as [T; 0])` names the element type at every site; the \
+              asserts name what they check"
+)]
 
 mod macros;
 mod orm;

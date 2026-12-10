@@ -42,7 +42,7 @@ fn repeated_clauses_extend_and_different_ones_replace() {
         &format!(
             "UPSERT organization:acme CONTENT {} RETURN NONE;",
             umbriel::ValueLike::value(Organization {
-                id: acme.clone(),
+                id: acme,
                 ..Default::default()
             })
             .to_debug_sql()

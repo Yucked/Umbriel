@@ -3,7 +3,7 @@ use crate::models::*;
 use super::{FieldIdentNormalized, FieldWrapperIdent, MyFieldReceiver};
 
 impl MyFieldReceiver {
-    pub fn ident(&self) -> ExtractorResult<FieldIdentOriginal> {
+    pub(crate) fn ident(&self) -> ExtractorResult<FieldIdentOriginal> {
         Ok(self
             .ident
             .as_ref()
@@ -12,26 +12,26 @@ impl MyFieldReceiver {
             .into())
     }
 
-    pub fn field_ident_normalized(
+    pub(crate) fn field_ident_normalized(
         &self,
-        struct_casing: &CaseString,
+        struct_casing: CaseString,
     ) -> ExtractorResult<FieldIdentNormalized> {
         Ok(self.ident_meta(struct_casing)?.0)
     }
 
-    pub fn db_field_name(&self, struct_casing: &CaseString) -> ExtractorResult<DbFieldName> {
+    pub(crate) fn db_field_name(&self, struct_casing: CaseString) -> ExtractorResult<DbFieldName> {
         Ok(self.ident_meta(struct_casing)?.1)
     }
 
     /// The type of this field in the model's schema, `__<len><Model><len><field>Field`, named
     /// after the schema's field verbatim. Both names are length-prefixed, so it is distinct from
     /// every other model's and field's: case conversion would merge `foo_bar` and `fooBar`.
-    pub fn field_wrapper_ident(
+    pub(crate) fn field_wrapper_ident(
         &self,
         model_attributes: &ModelAttributes,
     ) -> ExtractorResult<FieldWrapperIdent> {
         let field_name = self
-            .field_ident_normalized(&model_attributes.casing()?)?
+            .field_ident_normalized(model_attributes.casing()?)?
             .to_string();
         let field_name = field_name.trim_start_matches("r#");
 
@@ -43,7 +43,7 @@ impl MyFieldReceiver {
 
     fn ident_meta(
         &self,
-        struct_casing: &CaseString,
+        struct_casing: CaseString,
     ) -> ExtractorResult<(FieldIdentNormalized, DbFieldName)> {
         let field_ident_original = self.ident()?;
         let span = field_ident_original.span();

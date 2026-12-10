@@ -10,12 +10,12 @@ use super::{Statement, impl_statement};
 ///
 /// assert_eq!(continue_().to_debug_sql(), "CONTINUE;");
 /// ```
-#[must_use]
 pub fn continue_() -> ContinueStatement {
     ContinueStatement
 }
 
 /// Represents the CONTINUE statement
+#[must_use]
 pub struct ContinueStatement;
 
 impl Statement for ContinueStatement {

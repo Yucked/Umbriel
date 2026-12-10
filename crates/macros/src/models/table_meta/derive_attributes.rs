@@ -44,7 +44,11 @@ impl StructIdent {
 /// `#[orm(node | edge | object, table = ..)]`; the other `#[orm(..)]` settings are the user's.
 #[derive(Clone, Debug, FromDeriveInput)]
 #[darling(attributes(orm), forward_attrs(surreal), supports(struct_named))]
-pub struct ModelReceiver {
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "darling reads each `#[orm(node | edge | object | view)]` flag into a field of its own"
+)]
+pub(crate) struct ModelReceiver {
     pub(crate) ident: Ident,
     pub(crate) vis: syn::Visibility,
     /// The struct's `#[surreal(…)]` attributes, read for `rename_all`.
@@ -159,7 +163,7 @@ impl RelationAttr {
 
 impl ModelReceiver {
     /// Whether the model is a `LIGHTWEIGHT` edge, which stores no records.
-    pub fn is_lightweight(&self) -> bool {
+    pub(crate) fn is_lightweight(&self) -> bool {
         self.lightweight
     }
 
@@ -222,17 +226,17 @@ impl ModelReceiver {
         )))
     }
 
-    pub fn ident(&self) -> StructIdent {
+    pub(crate) fn ident(&self) -> StructIdent {
         StructIdent(self.ident.clone())
     }
 
-    pub fn generics(&self) -> &StructGenerics {
+    pub(crate) fn generics(&self) -> &StructGenerics {
         &self.generics
     }
 
     /// The model's kind. A view is a node here: it is a table of records like one, and only its
     /// generated traits differ (see [`ModelReceiver::view`]).
-    pub fn data_type(&self) -> ExtractorResult<DataType> {
+    pub(crate) fn data_type(&self) -> ExtractorResult<DataType> {
         match (self.node, self.edge, self.object, self.view) {
             (true, false, false, false) | (false, false, false, true) => Ok(DataType::Node),
             (false, true, false, false) => Ok(DataType::Edge),
@@ -246,7 +250,7 @@ impl ModelReceiver {
     }
 
     /// The table of a node or edge; objects are stored inside other records and have none.
-    pub fn table(&self) -> ExtractorResult<Option<&TableNameIdent>> {
+    pub(crate) fn table(&self) -> ExtractorResult<Option<&TableNameIdent>> {
         match (self.data_type()?, &self.table) {
             (DataType::Object, None) => Ok(None),
             (DataType::Object, Some(table)) => Err(syn::Error::new_spanned(
@@ -255,7 +259,7 @@ impl ModelReceiver {
             )
             .into()),
             (_, Some(table)) => Ok(Some(
-                table.validate_and_return(&self.ident(), &self.relax_table)?,
+                table.validate_and_return(&self.ident(), self.relax_table)?,
             )),
             (_, None) => Err(syn::Error::new_spanned(
                 &self.ident,
@@ -267,7 +271,7 @@ impl ModelReceiver {
 
     /// The table of a `node`, `edge` or `view` model, checked as [`table`](Self::table) checks
     /// it; an embedded `object` model, which has none, fails.
-    pub fn record_table(&self) -> ExtractorResult<&TableNameIdent> {
+    pub(crate) fn record_table(&self) -> ExtractorResult<&TableNameIdent> {
         self.table()?.ok_or_else(|| {
             syn::Error::new_spanned(&self.ident, "an embedded `object` model has no table").into()
         })
@@ -275,7 +279,7 @@ impl ModelReceiver {
 
     /// The `table_prefix`, checked: only a node or edge has one, and it is not empty. Table names
     /// are escaped when rendered, so it may hold any characters.
-    pub fn table_prefix(&self) -> ExtractorResult<Option<&str>> {
+    pub(crate) fn table_prefix(&self) -> ExtractorResult<Option<&str>> {
         let Some(prefix) = &self.table_prefix else {
             return Ok(None);
         };
@@ -297,11 +301,11 @@ impl ModelReceiver {
     }
 
     /// The struct's `#[surreal(rename_all = "…")]`.
-    pub fn casing(&self) -> ExtractorResult<CaseString> {
+    pub(crate) fn casing(&self) -> ExtractorResult<CaseString> {
         struct_casing(&self.attrs)
     }
 
-    pub fn get_table_definition_token(&self) -> ExtractorResult<TokenStream> {
+    pub(crate) fn get_table_definition_token(&self) -> ExtractorResult<TokenStream> {
         let ModelReceiver {
             ref drop,
             ref schemafull,
@@ -372,39 +376,38 @@ impl ModelReceiver {
             },
         };
 
-        let definition = match define {
-            Some(define) => define.to_token_stream(),
-            None => {
-                let mut define_table_methods: Vec<TokenStream> = vec![];
+        let definition = if let Some(define) = define {
+            define.to_token_stream()
+        } else {
+            let mut define_table_methods: Vec<TokenStream> = vec![];
 
-                if drop {
-                    define_table_methods.push(quote!(.drop()))
-                }
-
-                if let Some(as_) = as_ {
-                    define_table_methods.push(quote!(.as_(#as_)))
-                }
-
-                if schemafull {
-                    define_table_methods.push(quote!(.schemafull()))
-                }
-
-                define_table_methods.extend(kind);
-                define_table_methods.extend(relation);
-
-                if let Some(comment) = comment {
-                    define_table_methods.push(quote!(.comment(#comment)))
-                }
-
-                if let Some(permissions) = permissions {
-                    define_table_methods.push(permissions.to_token_stream());
-                }
-
-                quote!(
-                    #crate_name::statements::define_table(<Self as #crate_name::Model>::table())
-                    #( #define_table_methods) *
-                )
+            if drop {
+                define_table_methods.push(quote!(.drop()));
             }
+
+            if let Some(as_) = as_ {
+                define_table_methods.push(quote!(.as_(#as_)));
+            }
+
+            if schemafull {
+                define_table_methods.push(quote!(.schemafull()));
+            }
+
+            define_table_methods.extend(kind);
+            define_table_methods.extend(relation);
+
+            if let Some(comment) = comment {
+                define_table_methods.push(quote!(.comment(#comment)));
+            }
+
+            if let Some(permissions) = permissions {
+                define_table_methods.push(permissions.to_token_stream());
+            }
+
+            quote!(
+                #crate_name::statements::define_table(<Self as #crate_name::Model>::table())
+                #( #define_table_methods) *
+            )
         };
 
         // Definitions write their values inline; `inline` keeps the builder's errors.

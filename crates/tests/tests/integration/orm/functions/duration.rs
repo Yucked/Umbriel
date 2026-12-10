@@ -21,7 +21,7 @@ async fn results() {
             (duration::micros(Duration::from_millis(2)), "2000"),
             (duration::nanos(Duration::from_micros(3)), "3000"),
             (duration::weeks(week_and_a_day), "1"),
-            (duration::years(Duration::from_secs(400 * 86_400)), "1"),
+            (duration::years(Duration::from_hours(400 * 24)), "1"),
             (duration::from_days(2), "2d"),
             (duration::from_hours(3), "3h"),
             (duration::from_micros(4), "4us"),

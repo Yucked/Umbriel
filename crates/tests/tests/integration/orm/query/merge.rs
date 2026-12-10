@@ -27,7 +27,7 @@ pub struct Geo {
 }
 
 #[derive(Default)]
-pub struct GeoMerge {
+pub(crate) struct GeoMerge {
     pub lat: Merge<f64>,
     pub lon: Merge<f64>,
 }

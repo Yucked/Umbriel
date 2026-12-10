@@ -121,6 +121,7 @@ pub fn remove_analyzer(name: impl Into<Name<Ident>>) -> RemoveAnalyzerStatement 
 }
 
 /// Represents the REMOVE ANALYZER statement.
+#[must_use]
 pub struct RemoveAnalyzerStatement {
     name: Name<Ident>,
     if_exists: bool,
@@ -164,6 +165,7 @@ pub fn remove_database(database: impl Into<Name<Database>>) -> RemoveDatabaseSta
 }
 
 /// A statement for removing a database.
+#[must_use]
 pub struct RemoveDatabaseStatement {
     database: Name<Database>,
     if_exists: bool,
@@ -203,6 +205,7 @@ pub fn remove_event(event: impl Into<Name<Event>>) -> RemoveEventStatement {
 }
 
 /// Remove event statement
+#[must_use]
 pub struct RemoveEventStatement {
     event: Name<Event>,
     table: Option<Name<Table>>,
@@ -251,6 +254,7 @@ pub fn remove_field(field: impl Into<Field>) -> RemoveFieldStatement {
 }
 
 /// Remove field statement
+#[must_use]
 pub struct RemoveFieldStatement {
     field: Field,
     table: Option<Name<Table>>,
@@ -299,6 +303,7 @@ pub fn remove_function(name: impl Into<FunctionPath>) -> RemoveFunctionStatement
 }
 
 /// Represents the REMOVE FUNCTION statement.
+#[must_use]
 pub struct RemoveFunctionStatement {
     name: FunctionPath,
     if_exists: bool,
@@ -337,6 +342,7 @@ pub fn remove_index(index: impl Into<Name<TableIndex>>) -> RemoveIndexStatement 
 }
 
 /// Remove index statement
+#[must_use]
 pub struct RemoveIndexStatement {
     index: Name<TableIndex>,
     table: Option<Name<Table>>,
@@ -384,6 +390,7 @@ pub fn remove_namespace(namespace: impl Into<Name<Namespace>>) -> RemoveNamespac
 }
 
 /// Remove namespace statement
+#[must_use]
 pub struct RemoveNamespaceStatement {
     namespace: Name<Namespace>,
     if_exists: bool,
@@ -420,6 +427,7 @@ pub fn remove_param(name: impl Into<Param>) -> RemoveParamStatement {
 }
 
 /// Represents the REMOVE PARAM statement.
+#[must_use]
 pub struct RemoveParamStatement {
     name: Param,
     if_exists: bool,
@@ -460,6 +468,7 @@ pub fn remove_table(table: impl Into<Name<Table>>) -> RemoveTableStatement {
 }
 
 /// Remove table statement
+#[must_use]
 pub struct RemoveTableStatement {
     table: Name<Table>,
     if_exists: bool,
@@ -560,6 +569,7 @@ pub fn remove_sequence(name: impl Into<Name<Ident>>) -> RemoveSequenceStatement 
 }
 
 /// A `REMOVE SEQUENCE` statement.
+#[must_use]
 pub struct RemoveSequenceStatement {
     name: Name<Ident>,
     if_exists: bool,
@@ -590,6 +600,7 @@ pub fn remove_bucket(name: impl Into<Name<Ident>>) -> RemoveBucketStatement {
 }
 
 /// A `REMOVE BUCKET` statement.
+#[must_use]
 pub struct RemoveBucketStatement {
     name: Name<Ident>,
     if_exists: bool,
@@ -619,6 +630,7 @@ pub fn remove_api(path: impl Into<String>) -> RemoveApiStatement {
 }
 
 /// A `REMOVE API` statement.
+#[must_use]
 pub struct RemoveApiStatement {
     path: String,
     if_exists: bool,
@@ -644,7 +656,6 @@ impl_definition!(RemoveApiStatement);
 ///     "REMOVE MODULE mod::geo;"
 /// );
 /// ```
-#[must_use]
 pub fn remove_module(name: ModuleName) -> RemoveModuleStatement {
     RemoveModuleStatement {
         name,
@@ -653,6 +664,7 @@ pub fn remove_module(name: ModuleName) -> RemoveModuleStatement {
 }
 
 /// A `REMOVE MODULE` statement.
+#[must_use]
 pub struct RemoveModuleStatement {
     name: ModuleName,
     if_exists: bool,
@@ -676,7 +688,6 @@ impl_definition!(RemoveModuleStatement);
 /// assert_eq!(remove_config_graphql().if_exists().to_debug_sql(), "REMOVE CONFIG IF EXISTS GRAPHQL;");
 /// assert_eq!(remove_config_default().to_debug_sql(), "REMOVE CONFIG DEFAULT;");
 /// ```
-#[must_use]
 pub fn remove_config_api() -> RemoveConfigStatement {
     RemoveConfigStatement {
         kind: "API",
@@ -685,7 +696,6 @@ pub fn remove_config_api() -> RemoveConfigStatement {
 }
 
 /// Removes the database's GraphQL configuration: `REMOVE CONFIG [IF EXISTS] GRAPHQL`.
-#[must_use]
 pub fn remove_config_graphql() -> RemoveConfigStatement {
     RemoveConfigStatement {
         kind: "GRAPHQL",
@@ -694,7 +704,6 @@ pub fn remove_config_graphql() -> RemoveConfigStatement {
 }
 
 /// Removes the root's default namespace and database: `REMOVE CONFIG [IF EXISTS] DEFAULT`.
-#[must_use]
 pub fn remove_config_default() -> RemoveConfigStatement {
     RemoveConfigStatement {
         kind: "DEFAULT",
@@ -703,6 +712,7 @@ pub fn remove_config_default() -> RemoveConfigStatement {
 }
 
 /// A `REMOVE CONFIG` statement.
+#[must_use]
 pub struct RemoveConfigStatement {
     kind: &'static str,
     if_exists: bool,

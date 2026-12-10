@@ -192,6 +192,7 @@ pub fn define_module_silo(
 }
 
 /// A `DEFINE MODULE` statement.
+#[must_use]
 pub struct DefineModuleStatement {
     name: Option<String>,
     executable: Executable,

@@ -22,6 +22,7 @@ pub struct Init {
 impl Init {
     /// Initializes migrations with a first migration named `name`, two-way when `reversible`,
     /// applying it afterwards when `run`.
+    #[must_use]
     pub fn new(name: Basename, reversible: bool, run: bool) -> Self {
         Self {
             name,
@@ -31,6 +32,7 @@ impl Init {
     }
 
     /// Whether the migrations are two-way.
+    #[must_use]
     pub fn reversible(&self) -> bool {
         self.reversible
     }

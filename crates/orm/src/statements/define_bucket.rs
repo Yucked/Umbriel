@@ -40,6 +40,7 @@ pub fn define_bucket(name: impl Into<Name<Ident>>) -> DefineBucketStatement {
 }
 
 /// A `DEFINE BUCKET` statement.
+#[must_use]
 pub struct DefineBucketStatement {
     name: Name<Ident>,
     options: DefineOptions,
@@ -72,7 +73,6 @@ impl DefineBucketStatement {
     }
 
     /// `READONLY`: files can be read but not written.
-    #[must_use]
     pub fn readonly(mut self) -> Self {
         self.readonly = true;
         self

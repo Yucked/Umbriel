@@ -14,7 +14,7 @@ const DEFAULT_DIR: &str = "migrations";
 /// Only lists the directory and includes each file; parsing, pairing and validation of the
 /// filenames happen in `umbriel::migrations::EmbeddedMigrations`. `include_str!` makes edits
 /// rebuild the consumer; newly added files need `cargo::rerun-if-changed` in a build script.
-pub fn generate_embedded_migrations(input: TokenStream) -> TokenStream {
+pub(crate) fn generate_embedded_migrations(input: TokenStream) -> TokenStream {
     match expand(input) {
         Ok(tokens) => tokens,
         Err(err) => err.to_compile_error(),
@@ -51,8 +51,7 @@ fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     let entries = files.iter().map(|path| {
         let name = path
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
         let path = path.to_string_lossy();
         quote!(#crate_name::migrations::FileMetadataStatic {
             name: #name,

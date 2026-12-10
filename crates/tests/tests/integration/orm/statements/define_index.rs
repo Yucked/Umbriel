@@ -51,7 +51,7 @@ fn index_definitions() {
     );
     assert_sql(
         &define_index("user_name")
-            .on_table(user.clone())
+            .on_table(user)
             .columns(&[Field::new("first"), Field::new("last")]),
         "DEFINE INDEX user_name ON TABLE user COLUMNS first, last;",
     );

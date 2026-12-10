@@ -109,6 +109,7 @@ struct Scope<'a> {
 /// body, and `DEFINE PARAM` to the database. `root` holds the top level's declarations, which
 /// later queries of the same request see. SurrealDB's own lexer reads strings and comments as
 /// single tokens, so a `$` inside them is not a parameter.
+#[expect(clippy::too_many_lines, reason = "a single scanner over the token stream; its scope state is shared by every arm")]
 fn external_params<'a>(sql: &'a str, root: &mut Vec<&'a str>) -> Vec<&'a str> {
     let mut lexer = Lexer::new(sql.as_bytes());
     let tokens: Vec<Token> = lexer.by_ref().collect();
@@ -116,7 +117,12 @@ fn external_params<'a>(sql: &'a str, root: &mut Vec<&'a str>) -> Vec<&'a str> {
         lexer.span_str(token.span)[1..].trim_matches(|c: char| matches!(c, '`' | '⟨' | '⟩'))
     };
     let is = |index: usize, kind: TokenKind| tokens.get(index).is_some_and(|t| t.kind == kind);
-    let parameter_at = |index: usize| is(index, TokenKind::Parameter).then(|| name(&tokens[index]));
+    let parameter_at = |index: usize| {
+        tokens
+            .get(index)
+            .filter(|token| token.kind == TokenKind::Parameter)
+            .map(name)
+    };
     let after_define =
         |index: usize| index >= 2 && is(index - 2, TokenKind::Keyword(Keyword::Define));
 
@@ -279,7 +285,7 @@ fn validate_placeholders(queries: &[(LitStr, String)], bindings: &[Binding]) -> 
     Ok(())
 }
 
-pub fn query(args: TokenStream) -> TokenStream {
+pub(crate) fn query(args: TokenStream) -> TokenStream {
     match expand(args) {
         Ok(output) => output,
         Err(error) => error.to_compile_error(),

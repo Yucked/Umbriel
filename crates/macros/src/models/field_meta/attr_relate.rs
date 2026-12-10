@@ -9,15 +9,15 @@ use syn::{
 };
 
 #[derive(Debug, Clone)]
-pub struct Relate {
+pub(crate) struct Relate {
     /// e.g ->writes->book
     pub connection: String,
     // #[darling(default)]
-    /// e.g StudentWritesBook,
-    /// derived from: type StudentWritesBook = Writes<Student, Book>;
+    /// e.g `StudentWritesBook`,
+    /// derived from: `type StudentWritesBook = Writes<Student, Book>;`
     /// e.g2
-    /// StudentWritesBook<'a, 'b: 'a, T, U>,
-    /// derived from: type StudentWritesBook<'a, 'b: 'a, T, U> = Writes<'a, 'b: 'a, T, U><Student<'a, 'b, T, Book<U>>;
+    /// `StudentWritesBook<'a, 'b: 'a, T, U>`,
+    /// derived from: `type StudentWritesBook<'a, 'b: 'a, T, U> = Writes<'a, 'b: 'a, T, U><Student<'a, 'b, T, Book<U>>;`
     pub edge_type: EdgeType,
 }
 
@@ -31,7 +31,7 @@ impl EdgeType {
         clippy::expect_used,
         reason = "invariant: an identifier with lifetime and identifier arguments is always a type"
     )]
-    pub fn aggregate_lifetime_and_generics_from_variations_of_a_type(
+    pub(crate) fn aggregate_lifetime_and_generics_from_variations_of_a_type(
         edge_type_ident: &Ident,
         edge_types: &[Self],
     ) -> EdgeTypeWithAggregatedGenerics {
@@ -54,7 +54,7 @@ impl EdgeType {
 
         let lifetimes: Vec<Lifetime> = common_lifetimes
             .iter()
-            .map(|lt| Lifetime::new(&format!("'{}", lt), proc_macro2::Span::call_site()))
+            .map(|lt| Lifetime::new(&format!("'{lt}"), proc_macro2::Span::call_site()))
             .collect();
 
         let generics: Vec<Ident> = common_generics
@@ -141,7 +141,6 @@ impl<'ast> Visit<'ast> for UniqueTypeVisitor {
                     GenericArgument::Constraint(constraint) => {
                         self.visit_constraint(constraint);
                     }
-                    GenericArgument::Const(_) => {}
                     _ => {}
                 }
             }
@@ -152,8 +151,8 @@ impl<'ast> Visit<'ast> for UniqueTypeVisitor {
 
     fn visit_constraint(&mut self, i: &'ast Constraint) {
         insert_once(&mut self.generics, i.ident.to_string());
-        for bound in i.bounds.iter() {
-            self.visit_type_param_bound(bound)
+        for bound in &i.bounds {
+            self.visit_type_param_bound(bound);
         }
     }
 

@@ -54,7 +54,7 @@ impl FieldTypeParser {
     }
 
     /// The argument type the generated call helper accepts.
-    pub fn to_lib_type(&self) -> proc_macro2::TokenStream {
+    pub(crate) fn to_lib_type(&self) -> proc_macro2::TokenStream {
         let crate_name = get_crate_name();
         if self.is_option() {
             return quote!(::std::option::Option<#crate_name::ValueLike>);
@@ -87,18 +87,20 @@ struct Argument {
 
 impl Parse for Argument {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let _arg_name: Ident = input.parse()?;
+        let name: Ident = input.parse()?;
         let _ = input.parse::<Token![:]>()?; // Parsing the colon
         let type_ = input.parse::<FieldTypeParser>()?;
 
         Ok(Self {
-            name: _arg_name,
+            name,
             type_,
         })
     }
 }
 
 struct DefineFunctionStatementParser {
+    /// The visibility of `<name>_statement` and `<name>_fn`, written before the name.
+    vis: syn::Visibility,
     function_name: Ident,
     args: Vec<Argument>,
     /// `-> kind`, the kind the function returns.
@@ -136,6 +138,7 @@ fn parse_kind_and_body(input: ParseStream) -> syn::Result<(FieldTypeParser, Body
 
 impl Parse for DefineFunctionStatementParser {
     fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+        let vis = input.parse::<syn::Visibility>()?;
         let function_name = input.parse::<Ident>()?;
 
         let args_content;
@@ -151,6 +154,7 @@ impl Parse for DefineFunctionStatementParser {
         };
 
         Ok(Self {
+            vis,
             function_name,
             args: parsed_args.into_iter().collect::<Vec<_>>(),
             returns,
@@ -160,8 +164,10 @@ impl Parse for DefineFunctionStatementParser {
 }
 
 impl DefineFunctionStatementParser {
-    pub fn tokenize(&self) -> TokenStream {
+    #[expect(clippy::too_many_lines, reason = "the statement, the call function and the call macro are generated together")]
+    pub(crate) fn tokenize(&self) -> TokenStream {
         let Self {
+            vis,
             function_name,
             args,
             returns,
@@ -212,11 +218,13 @@ impl DefineFunctionStatementParser {
             .collect::<Vec<_>>();
 
         let function_stmt_name = format_ident!("{function_name}_statement");
+        let statement_doc = format!("The `DEFINE FUNCTION fn::{function_name}` statement.");
 
         let define_function_statement: proc_macro2::TokenStream = quote!(
             #( #params_checked )*
 
-            pub fn #function_stmt_name() -> #crate_name::statements::DefineFunctionStatement{
+            #[doc = #statement_doc]
+            #vis fn #function_stmt_name() -> #crate_name::statements::DefineFunctionStatement{
                 #( #params_rendered )*
 
                 #crate_name::statements::define_function(stringify!(#function_name))
@@ -249,8 +257,11 @@ impl DefineFunctionStatementParser {
         let call_args = proc_macro2::Ident::new("call_args", proc_macro2::Span::mixed_site());
 
         let exported_function_name = format_ident!("{function_name}_fn");
+        let call_doc = format!("A call to `fn::{function_name}`.");
+        // Declared again inside each arm of the call macro, so the macro works where `_fn` is
+        // not in scope; that copy is private to the arm's block.
         let generated_function_def = quote!(
-            pub fn #exported_function_name(#( #function_params ), *)
+            fn #exported_function_name(#( #function_params ), *)
                 -> #crate_name::Function<#result_kind>
             {
                 let mut #call_args: ::std::vec::Vec<::std::option::Option<#crate_name::ValueLike>> =
@@ -299,14 +310,16 @@ impl DefineFunctionStatementParser {
         );
         quote!(
             #define_function_statement
-            #generated_function_def
+            #[doc = #call_doc]
+            #[allow(dead_code, reason = "the call macro declares its own copy, so this one may go unused")]
+            #vis #generated_function_def
             #generated_func_macro
         )
         .into()
     }
 }
 
-pub fn define_function(input: TokenStream) -> TokenStream {
+pub(crate) fn define_function(input: TokenStream) -> TokenStream {
     let function = syn::parse_macro_input!(input as DefineFunctionStatementParser);
     function.tokenize()
 }

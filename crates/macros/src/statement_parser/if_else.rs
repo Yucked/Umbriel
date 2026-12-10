@@ -10,7 +10,7 @@ use syn::{
 use super::{helpers::generate_variable_name, query_chain::QueriesChainParser};
 
 #[derive(Debug, Clone)]
-pub struct Body(QueriesChainParser);
+pub(crate) struct Body(QueriesChainParser);
 
 impl ToTokens for Body {
     fn to_tokens(&self, tokens: &mut proc_macro2::TokenStream) {
@@ -36,7 +36,7 @@ impl Parse for Body {
 }
 
 #[derive(Debug, Clone)]
-pub enum IfElseCondExpression {
+pub(crate) enum IfElseCondExpression {
     Expr(Expr),
     Ident(Ident),
 }
@@ -66,7 +66,7 @@ impl Parse for IfElseCondExpression {
 }
 
 #[derive(Debug, Clone)]
-pub struct CondMeta {
+pub(crate) struct CondMeta {
     pub condition: IfElseCondExpression,
     pub body: Body,
 }
@@ -90,7 +90,7 @@ impl Parse for CondMeta {
     }
 }
 #[derive(Debug, Clone)]
-pub struct IfMeta(CondMeta);
+pub(crate) struct IfMeta(CondMeta);
 
 impl std::ops::Deref for IfMeta {
     type Target = CondMeta;
@@ -107,7 +107,7 @@ impl Parse for IfMeta {
 }
 
 #[derive(Debug, Clone)]
-pub struct ElseIfMeta(CondMeta);
+pub(crate) struct ElseIfMeta(CondMeta);
 
 impl std::ops::Deref for ElseIfMeta {
     type Target = CondMeta;
@@ -127,7 +127,7 @@ impl Parse for ElseIfMeta {
 }
 
 #[derive(Debug, Clone)]
-pub struct Else {
+pub(crate) struct Else {
     pub body: Body,
 }
 
@@ -141,7 +141,7 @@ impl Parse for Else {
 }
 
 #[derive(Debug, Clone)]
-pub struct IfElseWithoutIfKeywordMetaAst {
+pub(crate) struct IfElseWithoutIfKeywordMetaAst {
     pub if_meta: IfMeta,
     pub else_if_meta: Vec<ElseIfMeta>,
     pub else_meta: Option<Else>,
@@ -157,7 +157,7 @@ impl ToTokens for IfElseWithoutIfKeywordMetaAst {
             #tokenized_if_else_content
         );
 
-        if_else.into_token_stream().to_tokens(tokens)
+        if_else.into_token_stream().to_tokens(tokens);
     }
 }
 
@@ -193,7 +193,7 @@ impl Parse for IfElseWithoutIfKeywordMetaAst {
 }
 
 #[derive(Debug, Clone)]
-pub struct IfElseStatementAst {
+pub(crate) struct IfElseStatementAst {
     pub meta_content: Box<IfElseWithoutIfKeywordMetaAst>,
 }
 
@@ -207,7 +207,7 @@ impl ToTokens for IfElseStatementAst {
         // )
         // .into();
 
-        self.meta_content.to_tokens(tokens)
+        self.meta_content.to_tokens(tokens);
     }
 }
 
@@ -221,12 +221,12 @@ impl Parse for IfElseStatementAst {
     }
 }
 
-pub struct TokenizedIfElseStmt {
+pub(crate) struct TokenizedIfElseStmt {
     pub query_chain: TokenStream,
 }
 
 impl IfElseWithoutIfKeywordMetaAst {
-    pub fn tokenize(&self) -> TokenizedIfElseStmt {
+    pub(crate) fn tokenize(&self) -> TokenizedIfElseStmt {
         let IfElseWithoutIfKeywordMetaAst {
             if_meta,
             else_if_meta,

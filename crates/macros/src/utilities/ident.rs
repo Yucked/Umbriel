@@ -1,4 +1,7 @@
-use crate::models::*;
+use crate::models::{
+    CaseString, ExtractorResult, FieldIdentOriginal, RustReservedKeyword, ToTokens,
+    create_ident_wrapper, surreal_setting,
+};
 use darling::FromField;
 use syn::{Ident, Type};
 
@@ -6,7 +9,7 @@ create_ident_wrapper!(FieldIdentNormalizedDeserialized);
 
 #[derive(Clone, Debug, FromField)]
 #[darling(attributes(pick), forward_attrs(surreal))]
-pub struct FieldAttribute {
+pub(crate) struct FieldAttribute {
     /// Get the ident of the field. For fields in tuple or newtype structs or
     /// enum bodies, this can be `None`.
     pub ident: Option<Ident>,
@@ -17,7 +20,7 @@ pub struct FieldAttribute {
 }
 
 impl FieldAttribute {
-    pub fn ident(&self) -> ExtractorResult<FieldIdentOriginal> {
+    pub(crate) fn ident(&self) -> ExtractorResult<FieldIdentOriginal> {
         Ok(self
             .ident
             .as_ref()
@@ -27,9 +30,9 @@ impl FieldAttribute {
     }
 
     /// The field's stored name as an identifier, raw when it is a keyword.
-    pub fn field_ident_normalized_deserialized_rawable(
+    pub(crate) fn field_ident_normalized_deserialized_rawable(
         &self,
-        struct_casing: &CaseString,
+        struct_casing: CaseString,
     ) -> ExtractorResult<FieldIdentNormalizedDeserialized> {
         let field_ident_original = self.ident()?;
         let span = field_ident_original.span();

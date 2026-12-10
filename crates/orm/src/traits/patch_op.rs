@@ -10,31 +10,46 @@ const INVALID_PATH: &str = "The path you have provided is invalid. Make sure tha
 #[derive(Debug, Clone, PartialEq)]
 pub struct PatchOp {
     op: &'static str,
-    /// The JSON pointer to the field, or `None` when the field path has no pointer.
-    path: Option<Value>,
-    /// For `copy` and `move`, the JSON pointer to the source field, `None` when it has none.
-    from: Option<Option<Value>>,
+    /// The JSON pointer to the field.
+    path: Pointer,
+    /// For `copy` and `move`, the JSON pointer to the source field.
+    from: Option<Pointer>,
     value: Option<Value>,
 }
 
-fn pointer(field: &Field) -> Option<Value> {
-    field.json_pointer().map(Value::String)
+/// A field's JSON pointer, or the lack of one, which fails the query when it is rendered.
+#[derive(Debug, Clone, PartialEq)]
+enum Pointer {
+    To(String),
+    /// The field path has an index or filter, which a pointer cannot express.
+    Missing,
 }
 
-fn push_pointer(out: &mut Renderer, pointer: Option<&Value>) {
-    match pointer {
-        Some(pointer) => out.push_value(pointer),
-        None => out
-            .push_error(BuildErrorKind::InvalidValue, INVALID_PATH)
-            .push_value(&Value::None),
-    };
+impl From<&Field> for Pointer {
+    fn from(field: &Field) -> Self {
+        field.json_pointer().map_or(Self::Missing, Self::To)
+    }
+}
+
+impl Render for Pointer {
+    fn render(&self, out: &mut Renderer) {
+        match self {
+            Self::To(pointer) => {
+                out.push_value(&Value::String(pointer.clone()));
+            }
+            Self::Missing => {
+                out.push_error(BuildErrorKind::InvalidValue, INVALID_PATH)
+                    .push_value(&Value::None);
+            }
+        }
+    }
 }
 
 impl PatchOp {
     fn new(path: &Field, op: &'static str, value: Option<Value>) -> Self {
         Self {
             op,
-            path: pointer(path),
+            path: path.into(),
             from: None,
             value,
         }
@@ -43,8 +58,8 @@ impl PatchOp {
     fn from_source(path: &Field, op: &'static str, source: &Field) -> Self {
         Self {
             op,
-            path: pointer(path),
-            from: Some(pointer(source)),
+            path: path.into(),
+            from: Some(source.into()),
             value: None,
         }
     }
@@ -54,11 +69,10 @@ impl Render for PatchOp {
     fn render(&self, out: &mut Renderer) {
         out.push_str("{ op: '")
             .push_str(self.op)
-            .push_str("', path: ");
-        push_pointer(out, self.path.as_ref());
+            .push_str("', path: ")
+            .push(&self.path);
         if let Some(from) = &self.from {
-            out.push_str(", from: ");
-            push_pointer(out, from.as_ref());
+            out.push_str(", from: ").push(from);
         }
         if let Some(value) = &self.value {
             out.push_str(", value: ").push_value(value);
@@ -85,7 +99,7 @@ impl TryFrom<PatchOp> for surrealdb::opt::PatchOp {
     type Error = PatchOpConversionError;
 
     fn try_from(op: PatchOp) -> Result<Self, Self::Error> {
-        let Some(Value::String(path)) = op.path else {
+        let Pointer::To(path) = op.path else {
             return Err(PatchOpConversionError::InvalidPath);
         };
         let value = op.value.unwrap_or(Value::None);
@@ -115,7 +129,7 @@ impl From<surrealdb::opt::PatchOp> for PatchOp {
         };
         Self {
             op,
-            path: Some(Value::String(path)),
+            path: Pointer::To(path),
             from: None,
             value: (op != "remove").then_some(value),
         }
@@ -160,39 +174,39 @@ where
 {
     /// `add`: sets the field, or inserts into an array at the path.
     fn patch_add(&self, value: impl Into<T>) -> PatchOp {
-        PatchOp::new(&**self, "add", Some(value.into().into_value()))
+        PatchOp::new(self, "add", Some(value.into().into_value()))
     }
 
     /// `remove`: removes the field.
     fn patch_remove(&self) -> PatchOp {
-        PatchOp::new(&**self, "remove", None)
+        PatchOp::new(self, "remove", None)
     }
 
     /// `replace`: replaces the field's value, which must exist.
     fn patch_replace(&self, value: impl Into<T>) -> PatchOp {
-        PatchOp::new(&**self, "replace", Some(value.into().into_value()))
+        PatchOp::new(self, "replace", Some(value.into().into_value()))
     }
 
     /// `change`: edits a string field with a text diff in the `diff-match-patch` patch format;
     /// `"@@ -1,4 +1,4 @@\n te\n-s\n+x\n t\n"` changes "test" to "text".
     fn patch_change(&self, diff: &str) -> PatchOp {
-        PatchOp::new(&**self, "change", Some(Value::String(diff.to_owned())))
+        PatchOp::new(self, "change", Some(Value::String(diff.to_owned())))
     }
 
     /// `copy`: copies the value at `source` to this field.
     fn patch_copy(&self, source: impl Into<Field>) -> PatchOp {
-        PatchOp::from_source(&**self, "copy", &source.into())
+        PatchOp::from_source(self, "copy", &source.into())
     }
 
     /// `move`: moves the value at `source` to this field, removing it from `source`.
     fn patch_move(&self, source: impl Into<Field>) -> PatchOp {
-        PatchOp::from_source(&**self, "move", &source.into())
+        PatchOp::from_source(self, "move", &source.into())
     }
 
     /// `test`: the patch, and so the statement, fails unless this field holds `value`. SurrealDB
     /// reports the failure as "The JSON Patch contains invalid operations".
     fn patch_test(&self, value: impl Into<T>) -> PatchOp {
-        PatchOp::new(&**self, "test", Some(value.into().into_value()))
+        PatchOp::new(self, "test", Some(value.into().into_value()))
     }
 
     /// Derefs to field

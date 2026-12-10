@@ -14,7 +14,7 @@ pub use umbriel::{
     transaction,
 };
 
-use crate::*;
+use crate::read;
 
 pub async fn ships(db: &Surreal<Any>) -> Vec<String> {
     read(db, "SELECT VALUE name FROM space_ship ORDER BY name;").await

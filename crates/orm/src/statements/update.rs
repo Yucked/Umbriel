@@ -307,6 +307,7 @@ pub(crate) use update_clauses;
 /// An `UPDATE` statement. `R` is its return mode and `C` whether it is written with `ONLY`; both
 /// decide the type [`Returning::execute`] returns.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct UpdateStatement<T, R = ReturnAfter<T>, C = Many> {
     body: UpdateBody,
     mode: R,

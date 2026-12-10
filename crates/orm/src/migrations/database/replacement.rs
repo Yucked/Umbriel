@@ -12,6 +12,7 @@
 //! only, and a prune that read the history before the staging cannot take the lock after it.
 
 use std::{
+    fmt::Write,
     fs, io,
     path::{Path, PathBuf},
 };
@@ -28,7 +29,7 @@ use crate::migrations::{
 const RECORD_FILE: &str = "reset.record";
 
 /// The directory a reset keeps the replaced migration files of `dir` in, beside it.
-pub fn reset_backup_dir(dir: &Path) -> PathBuf {
+pub(crate) fn reset_backup_dir(dir: &Path) -> PathBuf {
     sibling(dir, "reset-backup")
 }
 
@@ -95,11 +96,12 @@ impl ResetRecord {
             "token {}\nrevision {}\nreplacement {}\nchecksum_up {}\n",
             self.token, self.revision, self.replacement, self.checksum_up
         );
+        // invariant: writing to a `String` cannot fail.
         if let Some(checksum_down) = &self.checksum_down {
-            text.push_str(&format!("checksum_down {checksum_down}\n"));
+            let _ = writeln!(text, "checksum_down {checksum_down}");
         }
         for (name, checksum) in &self.old {
-            text.push_str(&format!("old {checksum} {name}\n"));
+            let _ = writeln!(text, "old {checksum} {name}");
         }
         let path = backup.join(RECORD_FILE);
         fs::write(&path, text).map_err(io_error("writing the reset record", &path))

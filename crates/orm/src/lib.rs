@@ -229,6 +229,8 @@ pub use umbriel_macros::transaction;
 /// returns: it is written on the definition, and the call is a `Function` of that kind (from
 /// [`kinds`]), so it enters the typed expressions that kind can. Without one, the call is untyped.
 /// Permissions are set on the statement, e.g. `double_statement().permissions_none()`.
+/// `double_statement` and `double_fn` are private unless a visibility comes before the name, as
+/// in `define_function!(pub double(amount: int) { … })`.
 ///
 /// ```
 /// use umbriel::*;

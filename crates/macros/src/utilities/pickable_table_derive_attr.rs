@@ -8,7 +8,7 @@ use syn::{Ident, Type};
 
 #[derive(Clone, Debug, FromDeriveInput)]
 #[darling(attributes(pick), forward_attrs(surreal))]
-pub struct TableDeriveAttributesPickable {
+pub(crate) struct TableDeriveAttributesPickable {
     pub(crate) ident: Ident,
     /// The struct's `#[surreal(…)]` attributes, read for `rename_all`.
     pub(crate) attrs: Vec<syn::Attribute>,
@@ -25,7 +25,7 @@ pub(crate) struct PickableMetadata<'a> {
 }
 
 impl TableDeriveAttributesPickable {
-    pub fn casing(&self) -> ExtractorResult<CaseString> {
+    pub(crate) fn casing(&self) -> ExtractorResult<CaseString> {
         struct_casing(&self.attrs)
     }
 
@@ -39,7 +39,7 @@ impl TableDeriveAttributesPickable {
         let mut meta = PickableMetadata::default();
 
         for field_attr in fields {
-            let f = field_attr.field_ident_normalized_deserialized_rawable(&struct_casing_de)?;
+            let f = field_attr.field_ident_normalized_deserialized_rawable(struct_casing_de)?;
             meta.field_name_normalized_deserialized.push(f);
             meta.field_type.push(&field_attr.ty);
         }

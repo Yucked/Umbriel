@@ -12,6 +12,7 @@ use crate::migrations::*;
 /// Where the migration files are and how they are checked. Built with [`new`](Self::new) and
 /// the consuming setters.
 #[derive(Debug, Clone, Default)]
+#[must_use]
 pub struct MigrationConfig {
     /// How closely migration files are checked against the history.
     mode: Mode,
@@ -35,6 +36,10 @@ impl MigrationConfig {
     }
 
     /// The migration type, or an error when it is not set.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::MigrationFlagNotSet`] when no type is set.
     pub fn migration_flag_checked(&self) -> MigrationResult<MigrationFlag> {
         self.migration_flag
             .ok_or(MigrationError::MigrationFlagNotSet)
@@ -47,6 +52,7 @@ impl MigrationConfig {
     }
 
     /// The mode.
+    #[must_use]
     pub fn mode(&self) -> Mode {
         self.mode
     }
@@ -59,6 +65,7 @@ impl MigrationConfig {
     }
 
     /// Manages one-way migrations with this configuration.
+    #[must_use]
     pub fn one_way(&self) -> FileManagerUni {
         let mut config = self.clone();
         config.migration_flag = Some(MigrationFlag::OneWay);
@@ -67,6 +74,7 @@ impl MigrationConfig {
     }
 
     /// Manages two-way migrations with this configuration.
+    #[must_use]
     pub fn two_way(&self) -> FileManagerBi {
         let mut config = self.clone();
         config.migration_flag = Some(MigrationFlag::TwoWay);
@@ -75,11 +83,20 @@ impl MigrationConfig {
     }
 
     /// The migration directory, created if missing.
+    ///
+    /// # Errors
+    ///
+    /// The failure of creating, checking or resolving the directory.
     pub fn get_migration_dir_create_if_none(&self) -> MigrationResult<PathBuf> {
         self.resolve_migration_directory(true)
     }
 
     /// The migration type from the directory's files; an error unless all are of one type.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::AmbiguousMigrationDirection`] unless the files are all of one type, and
+    /// the failure of reading the directory.
     pub fn detect_migration_type(&self) -> MigrationResult<MigrationFlag> {
         let (one_way, two_way) = self.get_migrations_filenames(false)?.count_by_direction();
         match (one_way, two_way) {
@@ -93,6 +110,10 @@ impl MigrationConfig {
     }
 
     /// Whether the migration directory has no migrations yet.
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the migration directory.
     pub fn is_first_migration(&self) -> MigrationResult<bool> {
         Ok(self.get_migrations_filenames(false)?.is_empty())
     }
@@ -163,6 +184,10 @@ impl MigrationConfig {
     }
 
     /// The migration directory's file names, sorted (see [`migration_filenames_in`]).
+    ///
+    /// # Errors
+    ///
+    /// The failure of resolving or reading the directory, or of parsing a `.surql` file's name.
     pub fn get_migrations_filenames(
         &self,
         create_dir_if_not_exists: bool,
@@ -197,6 +222,10 @@ impl MigrationConfig {
     }
 
     /// The two-way migrations, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the directory or a migration, including a missing up or down file.
     pub fn get_two_way_migrations_sorted_asc(
         &self,
         create_dir_if_not_exists: bool,
@@ -209,6 +238,10 @@ impl MigrationConfig {
     }
 
     /// The two-way migrations, newest first.
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the directory or a migration, including a missing up or down file.
     pub fn get_two_way_migrations_sorted_desc(
         &self,
         create_dir_if_not_exists: bool,
@@ -218,6 +251,10 @@ impl MigrationConfig {
     }
 
     /// The one-way migrations, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the directory or a migration in it.
     pub fn get_oneway_migrations_sorted_asc(
         &self,
         create_dir_if_not_exists: bool,
@@ -243,7 +280,10 @@ pub(crate) fn migration_filenames_in(dir: &Path) -> MigrationResult<Vec<Migratio
             .file_name()
             .to_string_lossy()
             .into_owned();
-        if name.ends_with(".surql") {
+        if Path::new(&name)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("surql"))
+        {
             filenames.push(MigrationFilename::try_from(name)?);
         }
     }
@@ -261,6 +301,10 @@ impl FileManagerUni {
     }
 
     /// The migrations, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the directory or a migration in it.
     pub fn get_migrations(&self) -> MigrationResult<Vec<MigrationFileOneWay>> {
         self.0.get_oneway_migrations_sorted_asc(false)
     }
@@ -324,6 +368,10 @@ impl FileManagerUni {
 
     /// Applies pending embedded migrations, each in its own transaction (see
     /// [`MigrationRunner`]).
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading an embedded file, and the runner's (see [`MigrationRunner`]).
     pub async fn run_embedded_pending_migrations(
         &self,
         db: &Surreal<impl Connection>,
@@ -336,6 +384,10 @@ impl FileManagerUni {
     }
 
     /// List all migrations
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the directory or a migration in it, or `db`'s history.
     pub async fn list_migrations(
         &self,
         db: &Surreal<impl Connection>,
@@ -364,6 +416,10 @@ impl FileManagerBi {
     }
 
     /// Get all migrations
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the directory or a migration, including a missing up or down file.
     pub fn get_migrations(&self) -> MigrationResult<Vec<MigrationFileTwoWayPair>> {
         self.0
             .get_migrations_filenames(false)?
@@ -431,6 +487,10 @@ impl FileManagerBi {
 
     /// Applies pending embedded migrations, each in its own transaction (see
     /// [`MigrationRunner`]).
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading an embedded file, and the runner's (see [`MigrationRunner`]).
     pub async fn run_up_embedded_pending_migrations(
         &self,
         db: &Surreal<impl Connection>,
@@ -444,6 +504,12 @@ impl FileManagerBi {
 
     /// Rolls back migrations as `rollback_options` says, each in its own transaction (see
     /// [`MigrationRunner`]).
+    ///
+    /// # Errors
+    ///
+    /// The runner's failure (see [`MigrationRunner`]), including
+    /// [`MigrationError::RollbackStopped`] when a lax rollback stops at a migration without a down
+    /// file.
     pub async fn run_down_migrations(
         &self,
         db: &Surreal<Any>,
@@ -455,6 +521,10 @@ impl FileManagerBi {
     }
 
     /// List all migrations
+    ///
+    /// # Errors
+    ///
+    /// The failure of reading the directory or a migration in it, or `db`'s history.
     pub async fn list_migrations(
         &self,
         db: &Surreal<impl Connection>,

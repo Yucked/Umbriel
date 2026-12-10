@@ -20,6 +20,7 @@ pub fn throw(error: impl Into<Expression>) -> ThrowStatement {
 
 /// Represents the THROW statement
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct ThrowStatement {
     error: Expression,
 }

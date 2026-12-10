@@ -27,6 +27,7 @@ use super::{
 use crate::{Endpoint, TestDb, TestNamespace, comparison, db};
 
 /// A temporary directory and the migration directory inside it, which does not exist yet.
+#[must_use]
 pub fn migration_dir() -> (TempDir, PathBuf) {
     let temp = tempdir().expect("a temporary directory");
     let dir = temp.path().join("migrations");
@@ -34,6 +35,7 @@ pub fn migration_dir() -> (TempDir, PathBuf) {
 }
 
 /// Strict mode and the migration directory `dir`.
+#[must_use]
 pub fn config(dir: &Path) -> MigrationConfig {
     MigrationConfig::new()
         .set_mode(Mode::Strict)
@@ -43,6 +45,10 @@ pub fn config(dir: &Path) -> MigrationConfig {
 /// Generates a migration named `generated` from `resources` into `dir`, comparing in a
 /// namespace of its own, against a database of its own whose history is empty: every file of
 /// `dir` is pending.
+///
+/// # Errors
+///
+/// The generator's error, for the cases a test expects to fail.
 pub async fn generate(
     dir: &Path,
     flag: MigrationFlag,
@@ -55,6 +61,10 @@ pub async fn generate(
 
 /// [`generate`] checked against the history of `history`, as `generate` checks the database
 /// `up` applies to.
+///
+/// # Errors
+///
+/// The generator's error, for the cases a test expects to fail.
 pub async fn generate_against(
     dir: &Path,
     flag: MigrationFlag,
@@ -81,11 +91,13 @@ pub async fn generate_against(
 }
 
 /// A prompter that refuses migrations without changes and renames a replaced field.
+#[must_use]
 pub fn disallow_empty() -> MockPrompter {
     MockPrompter::new(false, RenameOrDelete::Rename)
 }
 
 /// A prompter that allows migrations without changes and renames a replaced field.
+#[must_use]
 pub fn allow_empty() -> MockPrompter {
     MockPrompter::new(true, RenameOrDelete::Rename)
 }
@@ -130,6 +142,7 @@ pub async fn roll_back(dir: &Path, db: &Surreal<Any>) {
 }
 
 /// The migration files of `dir`, in order. A missing directory has none.
+#[must_use]
 pub fn migration_files(dir: &Path) -> Vec<String> {
     if !fs::exists(dir).expect("the directory can be checked") {
         return Vec::new();
@@ -149,6 +162,7 @@ pub fn migration_files(dir: &Path) -> Vec<String> {
 }
 
 /// The newest two-way migration's up and down files.
+#[must_use]
 pub fn newest_migration(dir: &Path) -> (String, String) {
     let up = migration_files(dir)
         .into_iter()
@@ -217,6 +231,7 @@ pub fn assert_order(sql: &str, statements: &[&str]) {
 }
 
 /// The history table's definitions, which a first migration holds.
+#[must_use]
 pub fn history_table(flag: MigrationFlag) -> String {
     std::iter::once(Migration::define_table().to_debug_sql())
         .chain(
@@ -288,6 +303,7 @@ pub fn key(kind: ResourceKind, table: Option<&str>, name: &str) -> ResourceKey {
 }
 
 /// The names of the definitions of `kind`, in order.
+#[must_use]
 pub fn names(schema: &Schema, kind: ResourceKind) -> Vec<&str> {
     schema
         .iter()
@@ -327,6 +343,7 @@ impl Project {
     }
 
     /// Whether the project's migrations are two-way.
+    #[must_use]
     pub fn reversible(&self) -> bool {
         self.flag == MigrationFlag::TwoWay
     }
@@ -345,6 +362,10 @@ impl Project {
 
     /// Runs `command` as [`run`](Self::run) does and returns its outcome, for the commands a
     /// test expects to fail.
+    ///
+    /// # Errors
+    ///
+    /// The command's error.
     pub async fn try_run(
         &self,
         command: impl Into<SubCommand>,
@@ -363,6 +384,7 @@ impl Project {
 
     /// The migration files' base names, oldest first, one per migration (a two-way pair counts
     /// once).
+    #[must_use]
     pub fn files(&self) -> Vec<Basename> {
         let files = migration_files(&self.dir);
         let migrations = files
@@ -424,6 +446,7 @@ impl Project {
 
     /// The file name `--till` names the `position`th migration by (from 1): the down file of a
     /// two-way pair, the file of a one-way migration.
+    #[must_use]
     pub fn filename_at(&self, position: usize) -> MigrationFilename {
         let mut files = migration_files(&self.dir)
             .into_iter()
@@ -500,6 +523,7 @@ pub async fn schema_at(applied: usize, flag: MigrationFlag) -> Schema {
 }
 
 /// The first `count` of [`TWELVE`].
+#[must_use]
 pub fn first(count: usize) -> &'static [&'static str] {
-    &TWELVE[..count]
+    TWELVE.get(..count).expect("at most twelve migrations")
 }

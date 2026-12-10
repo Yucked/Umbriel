@@ -36,7 +36,7 @@ mod stats {
             .expect("ran");
         for index in 0..2 {
             let (stats, value) = response.take::<Option<i64>>(index).expect("a statement");
-            assert_eq!(value.expect("decoded"), Some(index as i64 + 1));
+            assert_eq!(value.expect("decoded"), Some(i64::try_from(index).expect("a small index") + 1));
             assert!(stats.execution_time.is_some(), "statement {index}");
         }
     }

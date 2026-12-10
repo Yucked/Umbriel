@@ -28,6 +28,7 @@ pub fn raw(definition: impl Render) -> Raw {
 }
 
 /// `fn::<name>($id: int)`, returning `$id`.
+#[must_use]
 pub fn identity_function(name: &str) -> Raw {
     let id = Param::new("id");
     raw(define_function(name)
@@ -163,7 +164,7 @@ impl DbResources for ResourcesV10 {
 }
 
 pub mod invalid_cases {
-    use super::*;
+    use super::{model, create_table_resources, RecordId, DateTime, Utc, DbResources, TableResources};
 
     #[model(
         node,
@@ -261,7 +262,7 @@ pub struct Student {
 }
 
 pub mod snake_cases {
-    use super::*;
+    use super::{model, RecordId, DateTime, Utc, SurrealValue, Node, LinkOne, Crop, TableResources};
 
     #[model(node, table = "animal_snake_case")]
     #[orm(schemafull)]
@@ -487,6 +488,7 @@ impl DbResources for PlaceholderResources {
 
 /// Record access: SurrealDB generates and redacts its token-signing key, so it cannot be
 /// written to a migration.
+#[must_use]
 pub fn customer_access(session: Duration) -> Raw {
     raw(define_access("customer")
         .on_database()
@@ -495,6 +497,7 @@ pub fn customer_access(session: Duration) -> Raw {
 }
 
 /// A database user with a password hash, which SurrealDB redacts.
+#[must_use]
 pub fn reporting_user(role: UserRole) -> Raw {
     raw(define_user("reporting")
         .on_database()
@@ -508,7 +511,7 @@ pub struct RecordAccessResources;
 
 impl DbResources for RecordAccessResources {
     fn accesses(&self) -> Vec<Raw> {
-        vec![customer_access(Duration::from_secs(60 * 60))]
+        vec![customer_access(Duration::from_hours(1))]
     }
 }
 
@@ -518,7 +521,7 @@ pub struct RecordAccessResourcesChanged;
 
 impl DbResources for RecordAccessResourcesChanged {
     fn accesses(&self) -> Vec<Raw> {
-        vec![customer_access(Duration::from_secs(2 * 60 * 60))]
+        vec![customer_access(Duration::from_hours(2))]
     }
 }
 
@@ -556,18 +559,21 @@ impl TableResources for Note {}
 
 /// The function and analyzer of `NoteSearch`, as SurrealQL: the analyzer builder has no
 /// `FUNCTION` clause.
+#[must_use]
 pub fn normalize_function(name: &str) -> Raw {
     Raw::new(format!(
         "DEFINE FUNCTION fn::{name}($text: string) -> string {{ RETURN string::lowercase($text); }};"
     ))
 }
 
+#[must_use]
 pub fn normalized_analyzer(name: &str, function: &str) -> Raw {
     Raw::new(format!(
         "DEFINE ANALYZER {name} FUNCTION fn::{function} TOKENIZERS blank FILTERS lowercase;"
     ))
 }
 
+#[must_use]
 pub fn body_index(analyzer: &str) -> Raw {
     raw(define_index("note_body")
         .on_table(Table::new("note"))

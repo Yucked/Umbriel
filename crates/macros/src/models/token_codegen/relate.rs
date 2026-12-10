@@ -10,11 +10,11 @@ use crate::models::*;
 use super::Codegen;
 
 impl Codegen<'_> {
-    pub fn create_relation_connection_tokenstream(&mut self) -> ExtractorResult<()> {
+    pub(crate) fn create_relation_connection_tokenstream(&mut self) -> ExtractorResult<()> {
         let crate_name = get_crate_name();
         let table_derive_attributes = self.table_derive_attributes();
         let field_receiver = self.field_receiver();
-        let db_field_name = field_receiver.db_field_name(&table_derive_attributes.casing()?)?;
+        let db_field_name = field_receiver.db_field_name(table_derive_attributes.casing()?)?;
 
         if let RelationType::Relate(ref relate) =
             field_receiver.to_relation_type(table_derive_attributes)
@@ -60,7 +60,7 @@ impl Codegen<'_> {
         let arrow = &ArrowTokenStream::from(edge_direction);
 
         let edge_name_with_direction_as_method_ident =
-            &(|| Self::add_direction_indication_to_ident(edge_table, edge_direction));
+            &(|| Self::add_direction_indication_to_ident(edge_table, *edge_direction));
 
         // The edge's `In` or `Out` node, whichever is at the far end of this relation.
         let foreign_node_in_or_out = ForeignNodeAssociatedTypeInOrOut(match edge_direction {
@@ -74,6 +74,8 @@ impl Codegen<'_> {
 
         // i.e Edge to foreign Node
         let edge_to_foreign_node_connection_method = EdgeToForeignNodeMethod(quote!(
+            /// Continues the traversal from the edge to its node at the far end, filtered by
+            /// `clause`.
             pub fn #foreign_node_table(
                 self,
                 clause: impl #crate_name::IntoNodeClause<<#edge_type as #crate_name::Edge>::#foreign_node_in_or_out>,
@@ -126,7 +128,7 @@ impl Codegen<'_> {
             Entry::Vacant(v) => {
                 v.insert(node_edge_meta);
             }
-        };
+        }
         Ok(())
     }
 
@@ -134,9 +136,9 @@ impl Codegen<'_> {
     /// semantics, it's just a way to differentiate same edge but with different
     /// direction
     /// e.g for ->writes->book, gives writes__. <-writes<-book, gives __writes
-    pub fn add_direction_indication_to_ident(
+    pub(crate) fn add_direction_indication_to_ident(
         edge_table: &EdgeTableName,
-        edge_direction: &EdgeDirection,
+        edge_direction: EdgeDirection,
     ) -> EdgeWithDunderDirectionIndicator {
         let edge_table = edge_table.to_string();
         let edge = match edge_direction {
@@ -215,7 +217,7 @@ create_tokenstream_wrapper!(=>EdgeToForeignNodeMethod);
 create_ident_wrapper!(ForeignNodeAssociatedTypeInOrOut);
 
 #[derive(Clone, Debug)]
-pub struct NodeEdgeMetadata<'a> {
+pub(crate) struct NodeEdgeMetadata<'a> {
     /// Example value: writes
     edge_table: EdgeTableName,
     /// The first edge model declared for this table and direction. Every model of one edge table
@@ -229,10 +231,10 @@ pub struct NodeEdgeMetadata<'a> {
     /// Example of value: `StudentWritesBook`
     ///
     /// For each edge table e.g writes, we usually can have many aliases reusing thesame edge
-    /// e.g for Writes<In, Out>, we could have  StudentWritesBook, StudentWritesBlog, for each direction(e.g ->),
+    /// e.g. for `Writes<In, Out>`, we could have `StudentWritesBook`, `StudentWritesBlog`, for each direction(e.g ->),
     /// we want to select one of these to use its schema which is aliased as the Cased table name
     /// in the calling location e.g
-    /// for a model field annotation e.g relate(edge="StudentWritesBook", link="->writes->book")
+    /// for a model field annotation e.g. `relate(edge="StudentWritesBook", link="->writes->book")`
     /// So we can do
     /// type Writes = <StudentWritesBook as Edge>::Schema;
     edge_relation_model_selected_ident: EdgeRelationModelSelectedIdent,
@@ -287,7 +289,7 @@ create_ident_wrapper!(EdgeWithDunderDirectionIndicator);
 /// carries the direction (`writes__`, `__writes`). Ordered by that name, so the expansion doesn't
 /// depend on hash order.
 #[derive(Default, Clone)]
-pub struct NodeEdgeMetadataLookupTable<'a>(BTreeMap<String, NodeEdgeMetadata<'a>>);
+pub(crate) struct NodeEdgeMetadataLookupTable<'a>(BTreeMap<String, NodeEdgeMetadata<'a>>);
 
 create_tokenstream_wrapper!(=>ArrowTokenStream);
 
@@ -304,6 +306,7 @@ impl From<&EdgeDirection> for ArrowTokenStream {
 }
 
 impl ToTokens for NodeEdgeMetadata<'_> {
+    #[expect(clippy::too_many_lines, reason = "one traversal's schema, alias and method items, generated together")]
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let crate_name = get_crate_name();
         let VariablesModelMacro {
@@ -334,11 +337,7 @@ impl ToTokens for NodeEdgeMetadata<'_> {
                 edge_types,
             );
 
-        let binding =
-            match aggregated_edge_type.get_generics_from_current_struct(table_derive_attributes) {
-                Ok(binding) => binding,
-                Err(err) => return tokens.extend(err.write_errors()),
-            };
+        let binding = aggregated_edge_type.get_generics_from_current_struct(table_derive_attributes);
 
         let (edge_type_impl_generics, edge_type_ty_generics, edge_type_where_clause) =
             binding.split_for_impl();
@@ -358,6 +357,7 @@ impl ToTokens for NodeEdgeMetadata<'_> {
         tokens.extend(quote!(
             // Node to Edge
             impl #struct_impl_generics #current_schema #struct_ty_generics #struct_where_clause {
+                /// Traverses from the node into the edge, filtered by `clause`.
                 pub fn #edge_name_as_method_ident(
                     &self,
                     clause: impl ::std::convert::Into<#crate_name::EdgeClause>,
@@ -420,6 +420,7 @@ impl ToTokens for NodeEdgeMetadata<'_> {
                 #( #edge_to_foreign_node_connection_method) *
 
                 // Recursive edge traversal, e.g. `->knows->(? AS f1)->knows->(? AS f2)`.
+                /// Traverses the same edge again from here, filtered by `clause`.
                 pub fn #edge_name_as_method_ident(
                     &self,
                     clause: impl ::std::convert::Into<#crate_name::EdgeClause>,
@@ -434,7 +435,7 @@ impl ToTokens for NodeEdgeMetadata<'_> {
                     ).into()
                 }
             }
-        ))
+        ));
     }
 }
 

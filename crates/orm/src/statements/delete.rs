@@ -72,6 +72,7 @@ struct DeleteBody {
 /// A DELETE statement. `R` is its return mode and `C` whether it is written with `ONLY`; both
 /// decide the type [`Returning::execute`] returns.
 #[derive(Debug, Clone)]
+#[must_use]
 pub struct DeleteStatement<T, R = ReturnDefaultNone, C = Many> {
     body: DeleteBody,
     mode: R,

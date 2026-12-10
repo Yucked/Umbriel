@@ -6,13 +6,13 @@ use syn::{
 
 use crate::models::{CustomType, CustomTypeNoSelf};
 
-pub struct ReplaceSelfVisitor {
+pub(crate) struct ReplaceSelfVisitor {
     pub struct_ident: Ident,
     pub generics: AngleBracketedGenericArguments,
 }
 
 impl ReplaceSelfVisitor {
-    pub fn replace_self(&mut self, ty: &CustomType) -> CustomTypeNoSelf {
+    pub(crate) fn replace_self(&mut self, ty: &CustomType) -> CustomTypeNoSelf {
         let mut ty = ty.inner().clone();
         self.visit_type_mut(&mut ty);
         CustomTypeNoSelf::new(ty)
@@ -32,7 +32,7 @@ impl VisitMut for ReplaceSelfVisitor {
                 PathArguments::AngleBracketed(angle_bracketed) => {
                     for arg in &mut angle_bracketed.args {
                         if let GenericArgument::Type(ty) = arg {
-                            self.visit_type_mut(ty)
+                            self.visit_type_mut(ty);
                         }
                     }
                 }
@@ -59,13 +59,15 @@ impl VisitMut for ReplaceSelfVisitor {
     // Replace `Self` in paths
     fn visit_path_mut(&mut self, i: &mut Path) {
         // Example: Replace `Self` in `Self::method()` or just `Self`
-        if i.segments.len() == 1 && i.segments[0].ident == "Self" {
-            i.segments[0].ident = self.struct_ident.clone();
-            if !self.generics.args.is_empty() {
-                i.segments[0].arguments = PathArguments::AngleBracketed(self.generics.clone());
+        let segments = i.segments.len();
+        match i.segments.first_mut() {
+            Some(segment) if segments == 1 && segment.ident == "Self" => {
+                segment.ident = self.struct_ident.clone();
+                if !self.generics.args.is_empty() {
+                    segment.arguments = PathArguments::AngleBracketed(self.generics.clone());
+                }
             }
-        } else {
-            visit_mut::visit_path_mut(self, i);
+            _ => visit_mut::visit_path_mut(self, i),
         }
     }
 

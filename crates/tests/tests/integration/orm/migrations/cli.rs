@@ -142,6 +142,7 @@ fn child_output(test: &str, case: &str, environment: &[(&str, &str)]) -> String 
 
 /// What the child prints for its case: the help, or the outcome of connecting without
 /// credentials.
+#[expect(clippy::print_stdout, reason = "the parent test reads what the child prints")]
 fn child_case(case: &str) {
     match case {
         "help" => {

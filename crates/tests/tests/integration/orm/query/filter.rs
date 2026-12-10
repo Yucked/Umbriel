@@ -24,7 +24,7 @@ fn conditions_group_in_the_order_they_are_chained() {
         "((age > 18) OR (title = 'Professor'))"
     );
     assert_eq!(
-        cond(either.clone()).and(name.is("Alice")).to_debug_sql(),
+        cond(either).and(name.is("Alice")).to_debug_sql(),
         "((age > 18) OR (title = 'Professor')) AND (name IS 'Alice')"
     );
     assert_eq!(umbriel::Filter::default().to_debug_sql(), "");

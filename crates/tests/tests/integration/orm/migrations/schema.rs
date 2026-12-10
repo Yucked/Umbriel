@@ -41,7 +41,7 @@ impl DbResources for Everything {
 
     fn accesses(&self) -> Vec<Raw> {
         let mut accesses = Resources.accesses();
-        accesses.push(customer_access(std::time::Duration::from_secs(60 * 60)));
+        accesses.push(customer_access(std::time::Duration::from_hours(1)));
         accesses
     }
 

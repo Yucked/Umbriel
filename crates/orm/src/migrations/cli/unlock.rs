@@ -4,6 +4,7 @@ use crate::migrations::{database::migration_model::HistoryReading, *};
 
 /// Release the migration history's lock, which an interrupted prune leaves behind
 #[derive(Args, Debug, Clone, Default)]
+#[must_use]
 pub struct Unlock {
     /// Release without asking for confirmation
     #[arg(long)]

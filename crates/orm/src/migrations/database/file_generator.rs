@@ -55,6 +55,7 @@ impl<C: Connection> Comparison<C> {
     }
 
     /// The namespace the comparison databases are created in.
+    #[must_use]
     pub fn namespace(&self) -> &str {
         &self.namespace
     }
@@ -312,21 +313,31 @@ impl<C: Connection> MigratorDatabase<C> {
     }
 
     /// The connection to the database, signed in as the generator's user once prepared.
+    #[must_use]
     pub fn db(&self) -> &Surreal<C> {
         &self.db
     }
 
     /// The database's name.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
     /// The schema the database holds.
+    ///
+    /// # Errors
+    ///
+    /// The failure of inspecting the database.
     pub async fn schema(&self) -> MigrationResult<Schema> {
         Schema::inspect(&self.db).await
     }
 
     /// Runs `query` against the database.
+    ///
+    /// # Errors
+    ///
+    /// The query's failure.
     pub async fn execute(&self, query: String) -> MigrationResult<()> {
         log::info!("Executing query: {query}");
         Raw::new(query).run(self.db()).await?;

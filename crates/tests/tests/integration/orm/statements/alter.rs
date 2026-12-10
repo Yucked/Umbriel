@@ -31,7 +31,7 @@ fn alter_user_sets_every_clause() {
             .role(UserRole::Editor)
             .role(UserRole::Viewer)
             .duration_for_token(None)
-            .duration_for_session(Some(Duration::from_secs(60 * 60).into()))
+            .duration_for_session(Some(Duration::from_hours(1).into()))
             .comment("analysts"),
         "ALTER USER IF EXISTS alice ON NAMESPACE PASSHASH '$argon2id$example' \
          ROLES EDITOR, VIEWER DURATION FOR TOKEN NONE, FOR SESSION 1h COMMENT 'analysts';",
@@ -61,7 +61,7 @@ async fn alter_user_changes_the_stored_user() {
         define_user("erin")
             .on_database()
             .password("example-password")
-            .duration_for_session(Duration::from_secs(60 * 60)),
+            .duration_for_session(Duration::from_hours(1)),
     )
     .await;
     run(
@@ -69,7 +69,7 @@ async fn alter_user_changes_the_stored_user() {
         alter_user("erin")
             .on_database()
             .role(UserRole::Editor)
-            .duration_for_session(Some(Duration::from_secs(2 * 60 * 60).into()))
+            .duration_for_session(Some(Duration::from_hours(2).into()))
             .comment("altered"),
     )
     .await;
@@ -197,7 +197,7 @@ mod rendering {
     #[test]
     fn alter_param_sets_value_comment_and_permissions() {
         assert_sql(
-            &alter_param(&Param::new("greeting"))
+            &alter_param(Param::new("greeting"))
                 .if_exists()
                 .value("Hello")
                 .comment("shown on sign-in")
@@ -206,7 +206,7 @@ mod rendering {
              PERMISSIONS WHERE $public IS true;",
         );
         assert_sql(
-            &alter_param(&Param::new("greeting")).drop_comment(),
+            &alter_param(Param::new("greeting")).drop_comment(),
             "ALTER PARAM $greeting DROP COMMENT;",
         );
     }
@@ -667,7 +667,7 @@ mod behaviour {
                 .is_ok()
         );
         assert!(
-            alter_param(&Param::new("missing"))
+            alter_param(Param::new("missing"))
                 .if_exists()
                 .value(1)
                 .run(&db)

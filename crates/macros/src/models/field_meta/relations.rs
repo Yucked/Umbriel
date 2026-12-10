@@ -10,7 +10,7 @@ pub(crate) enum EdgeDirection {
 use super::*;
 
 #[derive(Debug, Clone)]
-pub enum RelationType {
+pub(crate) enum RelationType {
     // ->studies->Course
     Relate(Relate),
     LinkOne(LinkOneAttrType),
@@ -28,7 +28,7 @@ pub enum RelationType {
 }
 
 impl RelationType {
-    pub fn is_relate_graph(&self) -> bool {
+    pub(crate) fn is_relate_graph(&self) -> bool {
         matches!(self, RelationType::Relate(_))
     }
 }
@@ -37,7 +37,7 @@ create_ident_wrapper!(EdgeTableName);
 create_ident_wrapper!(NodeTableName);
 
 #[derive(Debug, Clone)]
-pub struct RelateAttribute {
+pub(crate) struct RelateAttribute {
     pub(crate) edge_direction: EdgeDirection,
     pub(crate) edge_table: EdgeTableName,
     /// user->writes->book // here, user is current struct, book is the foreign node

@@ -3,7 +3,7 @@ use syn::{
     parse::{Parse, ParseStream},
 };
 
-pub struct BeginTransactionStatementParser;
+pub(crate) struct BeginTransactionStatementParser;
 
 impl Parse for BeginTransactionStatementParser {
     fn parse(input: ParseStream) -> SynResult<Self> {
@@ -27,7 +27,7 @@ impl Parse for BeginTransactionStatementParser {
     }
 }
 
-pub struct CommitTransactionStatementParser;
+pub(crate) struct CommitTransactionStatementParser;
 
 impl Parse for CommitTransactionStatementParser {
     fn parse(input: ParseStream) -> SynResult<Self> {
@@ -51,7 +51,7 @@ impl Parse for CommitTransactionStatementParser {
     }
 }
 
-pub struct CancelTransactionStatementParser;
+pub(crate) struct CancelTransactionStatementParser;
 
 impl Parse for CancelTransactionStatementParser {
     fn parse(input: ParseStream) -> SynResult<Self> {

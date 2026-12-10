@@ -19,7 +19,7 @@ fn fields_and_operations_combine_with_numbers() {
         "(strength + 5) * 2"
     );
     assert_eq!(
-        (strength.clone() * (Field::new("bonus") - 1)).to_debug_sql(),
+        (strength * (Field::new("bonus") - 1)).to_debug_sql(),
         "strength * (bonus - 1)"
     );
     let total = let_("total").equal_to(10);

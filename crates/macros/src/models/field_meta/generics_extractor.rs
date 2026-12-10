@@ -10,24 +10,24 @@ create_tokenstream_wrapper!(=>TypeGenerics);
 create_tokenstream_wrapper!(=>WhereClause);
 
 #[derive(Clone, Debug, Default)]
-pub struct CustomGenerics {
+pub(crate) struct CustomGenerics {
     original_generics: Generics,
 }
 
 impl CustomGenerics {
-    pub fn new(original_generics: Generics) -> Self {
+    pub(crate) fn new(original_generics: Generics) -> Self {
         CustomGenerics { original_generics }
     }
 
-    pub fn inner(&self) -> &Generics {
+    pub(crate) fn inner(&self) -> &Generics {
         &self.original_generics
     }
 
-    pub fn params(&self) -> &Punctuated<syn::GenericParam, Token![,]> {
+    pub(crate) fn params(&self) -> &Punctuated<syn::GenericParam, Token![,]> {
         &self.original_generics.params
     }
 
-    pub fn split_for_impl(&self) -> (ImplGenerics, TypeGenerics, WhereClause) {
+    pub(crate) fn split_for_impl(&self) -> (ImplGenerics, TypeGenerics, WhereClause) {
         let filter_static = |param: &GenericParam| match param {
             GenericParam::Lifetime(lifetime_def) => lifetime_def.lifetime.ident != "static",
             _ => true,
@@ -54,7 +54,7 @@ impl CustomGenerics {
         )
     }
 
-    pub fn to_angle_bracketed(&self) -> AngleBracketedGenericArguments {
+    pub(crate) fn to_angle_bracketed(&self) -> AngleBracketedGenericArguments {
         let args = self
             .inner()
             .params
@@ -80,15 +80,15 @@ impl CustomGenerics {
 
         AngleBracketedGenericArguments {
             colon2_token: None,
-            lt_token: Default::default(),
+            lt_token: Token![<](proc_macro2::Span::call_site()),
             args,
-            gt_token: Default::default(),
+            gt_token: Token![>](proc_macro2::Span::call_site()),
         }
     }
 }
 
 #[derive(Clone, Debug)]
-pub struct StructGenerics(pub CustomGenerics);
+pub(crate) struct StructGenerics(pub CustomGenerics);
 
 impl FromGenerics for StructGenerics {
     /// The model's generics. A const parameter is a spanned error (UMB-029): supporting one would
@@ -122,7 +122,7 @@ impl std::ops::Deref for StructGenerics {
 /// a lifetime is held through a function pointer, which is `Send` and `Sync`, so a model with a
 /// lifetime stays both (UMB-035).
 #[derive(Clone, Debug)]
-pub struct PhantomDataType(Type);
+pub(crate) struct PhantomDataType(Type);
 
 impl ToTokens for PhantomDataType {
     fn to_tokens(&self, tokens: &mut proc_macro2::TokenStream) {
@@ -131,7 +131,7 @@ impl ToTokens for PhantomDataType {
 }
 
 impl StructGenerics {
-    pub fn phantom_marker_type(&self) -> PhantomDataType {
+    pub(crate) fn phantom_marker_type(&self) -> PhantomDataType {
         let args = self
             .to_basic_generics_ref()
             .params
@@ -156,49 +156,49 @@ impl StructGenerics {
         PhantomDataType(marker)
     }
 
-    pub fn to_basic_generics_ref(&self) -> &Generics {
+    pub(crate) fn to_basic_generics_ref(&self) -> &Generics {
         self.0.inner()
     }
 
-    pub fn split_for_impl(&self) -> (ImplGenerics, TypeGenerics, WhereClause) {
+    pub(crate) fn split_for_impl(&self) -> (ImplGenerics, TypeGenerics, WhereClause) {
         self.0.split_for_impl()
     }
 
-    pub fn to_angle_bracketed(&self) -> AngleBracketedGenericArguments {
+    pub(crate) fn to_angle_bracketed(&self) -> AngleBracketedGenericArguments {
         self.0.to_angle_bracketed()
     }
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct FieldGenerics(pub CustomGenerics);
+pub(crate) struct FieldGenerics(pub CustomGenerics);
 
 impl FieldGenerics {
-    pub fn into_inner(self) -> CustomGenerics {
+    pub(crate) fn into_inner(self) -> CustomGenerics {
         self.0
     }
 
-    pub fn to_basic_generics_ref(&self) -> &Generics {
+    pub(crate) fn to_basic_generics_ref(&self) -> &Generics {
         self.0.inner()
     }
 
-    pub fn to_basic_generics_ref_mut(&mut self) -> &mut Generics {
+    pub(crate) fn to_basic_generics_ref_mut(&mut self) -> &mut Generics {
         &mut self.0.original_generics
     }
 }
 
-pub struct GenericTypeExtractor<'a> {
+pub(crate) struct GenericTypeExtractor<'a> {
     pub struct_generics: &'a StructGenerics,
     pub field_generics: FieldGenerics,
 }
 
 impl<'a> GenericTypeExtractor<'a> {
-    pub fn sync_field_type_to_current_struct_generics(
+    pub(crate) fn sync_field_type_to_current_struct_generics(
         model_attributes: &'a ModelAttributes,
         field_ty: &CustomType,
     ) -> CustomGenerics {
         let mut generics = Self {
             struct_generics: model_attributes.generics(),
-            field_generics: Default::default(),
+            field_generics: FieldGenerics::default(),
         };
         generics.visit_type(field_ty.inner());
 

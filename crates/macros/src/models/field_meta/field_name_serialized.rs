@@ -7,7 +7,7 @@ use crate::models::DataType;
 
 /// A field's name as stored in the database.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DbFieldName(String);
+pub(crate) struct DbFieldName(String);
 
 impl Display for DbFieldName {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
@@ -23,11 +23,11 @@ impl ToTokens for DbFieldName {
 }
 
 impl DbFieldName {
-    pub fn is_id(&self) -> bool {
+    pub(crate) fn is_id(&self) -> bool {
         self.0 == "id"
     }
 
-    pub fn is_in_or_out_edge_node(&self, model_type: &DataType) -> bool {
+    pub(crate) fn is_in_or_out_edge_node(&self, model_type: DataType) -> bool {
         model_type.is_edge() && (self.0 == "in" || self.0 == "out")
     }
 }

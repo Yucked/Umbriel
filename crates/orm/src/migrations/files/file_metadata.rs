@@ -33,11 +33,13 @@ impl MigrationFileTwoWayPair {
     }
 
     /// The up file.
+    #[must_use]
     pub fn up(&self) -> &FileMetadata {
         &self.up
     }
 
     /// The down file.
+    #[must_use]
     pub fn down(&self) -> &FileMetadata {
         &self.down
     }
@@ -66,11 +68,13 @@ impl MigrationFileOneWay {
     }
 
     /// The file's name.
+    #[must_use]
     pub fn name(&self) -> &MigrationFilename {
         &self.0.name
     }
 
     /// The file's content.
+    #[must_use]
     pub fn content(&self) -> &FileContent {
         &self.0.content
     }
@@ -87,6 +91,7 @@ pub struct FileMetadata {
 
 impl FileMetadata {
     /// A file with this name and content.
+    #[must_use]
     pub fn new(name: MigrationFilename, content: FileContent) -> Self {
         Self { name, content }
     }
@@ -103,6 +108,11 @@ pub enum MigrationFile {
 
 impl MigrationFile {
     /// A new migration timestamped now; `down_queries` is used only for two-way migrations.
+    ///
+    /// # Errors
+    ///
+    /// [`MigrationError::InvalidTimestamp`] when the current time does not format as a
+    /// migration timestamp.
     pub fn new(
         migration_basename: &Basename,
         flag: &MigrationFlag,
@@ -247,6 +257,7 @@ impl MigrationFile {
 
 impl MigrationFile {
     /// The name of the file applied going forward: the up or only file.
+    #[must_use]
     pub fn name_forward(&self) -> &MigrationFilename {
         match self {
             Self::OneWay(m) => m.name(),
@@ -255,6 +266,7 @@ impl MigrationFile {
     }
 
     /// The up or only file's content.
+    #[must_use]
     pub fn up_content(&self) -> &FileContent {
         match self {
             Self::OneWay(m) => m.content(),
@@ -263,6 +275,7 @@ impl MigrationFile {
     }
 
     /// The down file's content; `None` for one-way migrations.
+    #[must_use]
     pub fn down_content(&self) -> Option<&FileContent> {
         match self {
             Self::OneWay(_) => None,

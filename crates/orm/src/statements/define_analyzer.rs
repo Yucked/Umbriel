@@ -115,6 +115,7 @@ impl Display for AnalyzerFilter {
 
 /// `DEFINE ANALYZER` statement
 #[derive(Clone, Debug)]
+#[must_use]
 pub struct DefineAnalyzerStatement {
     name: Name<Ident>,
     options: DefineOptions,

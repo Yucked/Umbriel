@@ -46,7 +46,7 @@ async fn a_root_session_has_no_record() {
 fn a_param_converts_from_its_name() {
     let borrowed = String::from("greeting");
     assert_eq!(Param::from(borrowed.as_str()), Param::new("greeting"));
-    assert_eq!(Param::from(borrowed.clone()), Param::new("greeting"));
+    assert_eq!(Param::from(borrowed), Param::new("greeting"));
     assert_eq!(Param::from(&Param::new("greeting")), Param::new("greeting"));
     assert_eq!(
         umbriel::statements::define_param("greeting")
